@@ -45,14 +45,28 @@ class BackupException implements Exception {
   String toString() => message;
 }
 
+/// Extra file stored beside the save. Used by local developer notes.
+class BackupExtra {
+  BackupExtra.string(this.name, String text)
+      : bytes = Uint8List.fromList(utf8.encode(text));
+
+  BackupExtra.bytes(this.name, this.bytes);
+
+  final String name;
+  final Uint8List bytes;
+}
+
 /// Builds and reads the local backup zip. Nothing is uploaded.
 class BackupCodec {
-  Uint8List encode(Profile profile) {
+  Uint8List encode(Profile profile, {List<BackupExtra> extras = const []}) {
     final save = profile.encode();
     final handoff = buildHandoff(profile);
     final archive = Archive()
       ..addFile(ArchiveFile.string('save.json', save))
       ..addFile(ArchiveFile.string('HANDOFF.md', handoff));
+    for (final extra in extras) {
+      archive.addFile(ArchiveFile.bytes(extra.name, extra.bytes));
+    }
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
@@ -109,6 +123,7 @@ String buildHandoff(Profile profile) {
   buf.writeln();
   buf.writeln('This zip is a local backup. It was not sent anywhere.');
   buf.writeln('Files: save.json (the save) and HANDOFF.md (this note).');
+  buf.writeln('A developer build may also add files under dev/. Import ignores unknown files.');
   buf.writeln();
   buf.writeln('## How to import');
   buf.writeln();

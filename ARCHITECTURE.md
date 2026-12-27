@@ -15,6 +15,7 @@
 | `lib/game/` | Match state, scoring, computer opponent |
 | `lib/save/` | Profile, backup zip, handoff text, save migration |
 | `lib/ui/` | Screens, board, drag, picture clues |
+| `lib/dev/` | Hidden developer tools: scenes, notes, captures, error log, self-tests |
 | `assets/words/` | Swappable word lists |
 | `assets/fonts/` | Noto Sans |
 
@@ -34,4 +35,4 @@ The profile is stored locally with `shared_preferences`. Export writes a zip wit
 
 ## Release and developer builds
 
-`kReleaseMode` hides the developer screen and forces developer mode off. Debug and profile builds can open it from the About page.
+`kReleaseMode` hides the developer screen and forces developer mode off. Debug and profile builds can open it by tapping the version line seven times in Settings, or on the About page. Developer notes, captures and the error log stay on the device. A debug backup zip may include a `dev/` folder. Import still reads `save.json` and ignores unknown files.
