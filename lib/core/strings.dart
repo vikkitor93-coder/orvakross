@@ -128,6 +128,16 @@ const Map<String, String> _is = {
   'yourTurn': 'Þinn leikur',
   'loading': 'Hleður',
   'fullscreen': 'Allur skjárinn',
+  // --- Campaign and credits (campaign-clue-data) ---
+  'creditsTitle': 'Leyfi og þakkir',
+  'creditsIntro':
+      'Örvakross notar aðeins efni sem má endurnýta. Hér eru heimildir, leyfi og þakkir.',
+  'creditsShareAlike':
+      'Íslensku vísbendingarnar eru aðlöguð orðabókargögn undir CC BY-SA 4.0. Ef þú dreifir eða breytir þeim gagnagrunni þarftu að deila honum áfram með sama leyfi, geta heimilda og segja að skilgreiningum hafi verið stytt í vísbendingar. Leikkóðinn og myndirnar eru sér verk og fylgja þessum gagnagrunni.',
+  'creditsSources': 'Heimildir',
+  'creditsApp': 'Forrit og letur',
+  'creditsData': 'Orð og vísbendingar',
+  'creditsLicence': 'Leyfi',
 };
 
 const Map<String, String> _en = {
@@ -243,4 +253,14 @@ const Map<String, String> _en = {
   'yourTurn': 'Your turn',
   'loading': 'Loading',
   'fullscreen': 'Fullscreen',
+  // --- Campaign and credits (campaign-clue-data) ---
+  'creditsTitle': 'Licences and credits',
+  'creditsIntro':
+      'Örvakross uses only material that may be reused. Sources, licences and credits are listed here.',
+  'creditsShareAlike':
+      'The Icelandic clues are adapted dictionary data under CC BY-SA 4.0. If you share or change that database, you must offer it under the same licence, keep the credits, and say that definitions were shortened into clues. The game code and drawings are separate works bundled with that database.',
+  'creditsSources': 'Sources',
+  'creditsApp': 'App and type',
+  'creditsData': 'Words and clues',
+  'creditsLicence': 'Licence',
 };

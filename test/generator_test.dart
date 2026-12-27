@@ -10,8 +10,8 @@ void main() {
   late WordBank english;
 
   setUpAll(() {
-    icelandic = WordBank.parse(File('assets/words/is.json').readAsStringSync());
-    english = WordBank.parse(File('assets/words/en.json').readAsStringSync());
+    icelandic = WordBank.parseBytes(File('assets/words/is.json.gz').readAsBytesSync());
+    english = WordBank.parseBytes(File('assets/words/en.json.gz').readAsBytesSync());
   });
 
   test('same seed builds the same puzzle', () {

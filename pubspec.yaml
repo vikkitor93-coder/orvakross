@@ -64,12 +64,21 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/words/is.json
-    - assets/words/en.json
+    - assets/words/is.json.gz
+    - assets/words/en.json.gz
+    - assets/words/IS-CLUES-LICENSE.txt
+    - assets/words/EN-CLUES-LICENSE.txt
+    - assets/campaign/catalog.json
+    - assets/campaign/is.json.gz
+    - assets/campaign/en.json.gz
     - assets/licenses/NotoSans-OFL.txt
-    - assets/licenses/Icelandic-wordlist.txt
-    - assets/licenses/ENABLE.txt
-    - assets/licenses/Wiktionary-NOTICE.txt
+    - assets/licenses/CC-BY-SA-4.0.txt
+    - assets/licenses/CC-BY-4.0.txt
+    - assets/licenses/CC-BY-3.0.txt
+    - assets/licenses/CC0-1.0.txt
+    - assets/licenses/OpenEnglishWordNet-and-Princeton-notice.txt
+    - assets/licenses/ESDB-SCOWL-copyright.txt
+    - assets/licenses/IceWordNet-CC-BY-3.0.txt
   fonts:
     - family: NotoSans
       fonts:

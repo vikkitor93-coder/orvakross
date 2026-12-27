@@ -34,7 +34,7 @@ flutter run -d chrome
 flutter test
 ```
 
-The tests cover generator determinism and crossing letters, tile rules, scoring, the computer opponent, dragging a tile to a cell and back, backup export and import, migration from save version 0, and the `HANDOFF.md` text.
+The tests cover generator determinism and crossing letters, every shipped campaign level, tile rules, scoring, the computer opponent, dragging a tile to a cell and back, backup export and import, migration from save version 0, and the `HANDOFF.md` text.
 
 ## Android release signing
 
@@ -91,7 +91,7 @@ The same seed, language, grid, and word list always rebuild the same puzzle.
 
 ## Word lists
 
-`assets/words/is.json` and `assets/words/en.json` can be replaced. Each entry has `word`, `clues`, `difficulty`, and an optional `pictureId`. See `CREDITS.md` for the licences.
+`assets/words/is.json.gz` and `assets/words/en.json.gz` can be replaced. Each entry has `word`, `clues` and `difficulty`. The Icelandic file is CC BY-SA 4.0 and stays a separate database. See `CREDITS.md` for the licences. Rebuild the compact files with `python3 tool/compact_clues.py` when the source datasets are available.
 
 ## Docs
 

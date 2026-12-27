@@ -75,17 +75,20 @@ class PackSpec {
 /// Campaign grows harder: larger grids, longer words, fewer starter letters.
 /// Grid sizes fit the generator templates: a clue border and a clue every
 /// `block + 1` rows and columns.
+/// maxDifficulty uses the clue-bank tiers 1-5. Packs 1-4 stay on tiers 1-3.
+/// Packs 5-6 use tier 4 because a 12x12 board needs nine disjoint 3-letter
+/// word squares, and the Icelandic tier 1-3 pool cannot make that many.
 const List<PackSpec> campaignPacks = [
-  PackSpec(pack: 1, cols: 8, rows: 12, block: 3, maxDifficulty: 1, starterFraction: 0.28),
-  PackSpec(pack: 2, cols: 8, rows: 12, block: 3, maxDifficulty: 1, starterFraction: 0.24),
-  PackSpec(pack: 3, cols: 8, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.22),
-  PackSpec(pack: 4, cols: 8, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.20),
-  PackSpec(pack: 5, cols: 12, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.18),
-  PackSpec(pack: 6, cols: 12, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.16),
-  PackSpec(pack: 7, cols: 11, rows: 11, block: 4, maxDifficulty: 2, starterFraction: 0.14),
-  PackSpec(pack: 8, cols: 11, rows: 11, block: 4, maxDifficulty: 2, starterFraction: 0.13),
-  PackSpec(pack: 9, cols: 11, rows: 16, block: 4, maxDifficulty: 3, starterFraction: 0.12),
-  PackSpec(pack: 10, cols: 11, rows: 16, block: 4, maxDifficulty: 3, starterFraction: 0.10),
+  PackSpec(pack: 1, cols: 8, rows: 12, block: 3, maxDifficulty: 3, starterFraction: 0.28),
+  PackSpec(pack: 2, cols: 8, rows: 12, block: 3, maxDifficulty: 3, starterFraction: 0.24),
+  PackSpec(pack: 3, cols: 8, rows: 12, block: 3, maxDifficulty: 3, starterFraction: 0.22),
+  PackSpec(pack: 4, cols: 8, rows: 12, block: 3, maxDifficulty: 3, starterFraction: 0.20),
+  PackSpec(pack: 5, cols: 12, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.18),
+  PackSpec(pack: 6, cols: 12, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.16),
+  PackSpec(pack: 7, cols: 11, rows: 11, block: 4, maxDifficulty: 3, starterFraction: 0.14),
+  PackSpec(pack: 8, cols: 11, rows: 11, block: 4, maxDifficulty: 4, starterFraction: 0.13),
+  PackSpec(pack: 9, cols: 11, rows: 16, block: 4, maxDifficulty: 4, starterFraction: 0.12),
+  PackSpec(pack: 10, cols: 11, rows: 16, block: 4, maxDifficulty: 5, starterFraction: 0.10),
 ];
 
 PackSpec packSpec(int pack) => campaignPacks[pack - 1];

@@ -12,6 +12,7 @@ import '../puzzle/generator.dart';
 import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
+import 'credits_screen.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
 
@@ -404,6 +405,7 @@ class MeTab extends StatelessWidget {
         row(s('dictionaries'), () {}, value: s('dictValue')),
         row(s('backup'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupScreen(app: app)))),
         row(s('guide'), () => _page(context, s('guide'), Padding(padding: const EdgeInsets.all(16), child: Text(s('guideBody'))))),
+        row(s('credits'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreditsScreen(app: app)))),
         row(s('about'), () => _page(
               context,
               s('about'),
@@ -419,12 +421,13 @@ class MeTab extends StatelessWidget {
                       child: Text('${s('version')} ${GameConfig.appVersion} (${GameConfig.buildNumber})'),
                     ),
                     const SizedBox(height: 12),
-                    Text(s('credits')),
-                    const Text('Noto Sans, SIL Open Font License 1.1.'),
-                    const Text('Flutter, BSD-3-Clause.'),
-                    const Text('Icelandic word list: public domain, Orðabók Háskólans.'),
-                    const Text('English word list: ENABLE, public domain.'),
-                    const Text('Some clues shortened from Wiktionary, CC BY-SA.'),
+                    TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => CreditsScreen(app: app)),
+                      ),
+                      child: Text(s('credits')),
+                    ),
                   ],
                 ),
               ),

@@ -6,7 +6,9 @@ import 'core/game_config.dart';
 import 'core/strings.dart';
 import 'game/match.dart';
 import 'game/opponent.dart';
+import 'puzzle/campaign.dart';
 import 'puzzle/generator.dart';
+import 'puzzle/puzzle.dart';
 import 'puzzle/word_bank.dart';
 import 'save/profile.dart';
 import 'theme/app_theme.dart';
@@ -18,6 +20,8 @@ class AppState extends ChangeNotifier {
   Profile profile = Profile.fresh();
   WordBank? icelandic;
   WordBank? english;
+  Map<String, Puzzle>? icelandicCampaign;
+  Map<String, Puzzle>? englishCampaign;
   bool ready = false;
   String? loadError;
 
@@ -30,10 +34,14 @@ class AppState extends ChangeNotifier {
     try {
       profile = await store.load();
       if (kReleaseMode) profile.devMode = false;
-      final isRaw = await rootBundle.loadString('assets/words/is.json');
-      final enRaw = await rootBundle.loadString('assets/words/en.json');
-      icelandic = WordBank.parse(isRaw);
-      english = WordBank.parse(enRaw);
+      final isRaw = await rootBundle.load('assets/words/is.json.gz');
+      final enRaw = await rootBundle.load('assets/words/en.json.gz');
+      icelandic = WordBank.parseBytes(isRaw.buffer.asUint8List());
+      english = WordBank.parseBytes(enRaw.buffer.asUint8List());
+      final isCampaign = await rootBundle.load('assets/campaign/is.json.gz');
+      final enCampaign = await rootBundle.load('assets/campaign/en.json.gz');
+      icelandicCampaign = parseCampaignBoards(isCampaign.buffer.asUint8List());
+      englishCampaign = parseCampaignBoards(enCampaign.buffer.asUint8List());
       ready = true;
     } catch (e, st) {
       loadError = e.toString();
@@ -88,7 +96,10 @@ class AppState extends ChangeNotifier {
       (g) => g.mode == MatchMode.campaign && g.pack == pack && g.level == level && !g.finished,
     );
     if (existing.isNotEmpty) return existing.first;
-    final puzzle = generateCampaign(bankFor(profile.puzzleLanguage), pack, level);
+    final boards = profile.puzzleLanguage == 'en'
+        ? englishCampaign!
+        : icelandicCampaign!;
+    final puzzle = campaignBoard(boards, pack, level);
     final match = MatchState.start(
       id: 'campaign-$pack-$level',
       mode: MatchMode.campaign,

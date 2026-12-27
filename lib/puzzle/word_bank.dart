@@ -1,4 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+
+import 'clue_filter.dart';
 
 class WordEntry {
   WordEntry({
@@ -18,7 +23,7 @@ class WordEntry {
         clues: ((json['clues'] as List?) ?? const [])
             .map((e) => e.toString())
             .toList(),
-        difficulty: json['difficulty'] as int? ?? 1,
+        difficulty: json['difficulty'] as int? ?? json['tier'] as int? ?? 1,
         pictureId: json['pictureId'] as String?,
       );
 }
@@ -37,13 +42,45 @@ class WordBank {
 
   WordEntry? lookup(String word) => _byWord[word.toUpperCase()];
 
+  static WordBank parseBytes(Uint8List bytes) {
+    final decoded = _maybeGunzip(bytes);
+    return parse(utf8.decode(decoded));
+  }
+
   static WordBank parse(String source) {
-    final json = jsonDecode(source) as Map<String, dynamic>;
-    final list = (json['words'] as List)
+    final json = jsonDecode(source);
+    late final String language;
+    late final List<dynamic> rawWords;
+    if (json is List) {
+      language = json.isEmpty
+          ? ''
+          : (Map<String, Object?>.from(json.first as Map)['lang'] as String? ??
+              '');
+      rawWords = json;
+    } else {
+      final map = Map<String, dynamic>.from(json as Map);
+      language = map['language'] as String? ?? '';
+      rawWords = map['words'] as List;
+    }
+    final list = rawWords
         .map((e) => WordEntry.fromJson(Map<String, Object?>.from(e as Map)))
-        .where((w) => w.word.length >= 3 && w.clues.isNotEmpty)
+        .map((entry) {
+          final clues = usableClues(entry.clues, language, entry.word);
+          return WordEntry(
+            word: entry.word,
+            clues: clues,
+            difficulty: entry.difficulty,
+            pictureId: entry.pictureId,
+          );
+        })
+        .where(
+          (w) =>
+              w.word.length >= 3 &&
+              w.clues.isNotEmpty &&
+              !isFunctionWord(w.word, language),
+        )
         .toList();
-    return WordBank(json['language'] as String? ?? '', list);
+    return WordBank(language, list);
   }
 
   List<WordEntry> ofLength(int length, int maxDifficulty) {
@@ -55,4 +92,11 @@ class WordBank {
           .toList(),
     );
   }
+}
+
+Uint8List _maybeGunzip(Uint8List bytes) {
+  if (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
+    return Uint8List.fromList(GZipDecoder().decodeBytes(bytes));
+  }
+  return bytes;
 }

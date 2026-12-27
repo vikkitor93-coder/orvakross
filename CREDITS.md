@@ -2,6 +2,8 @@
 
 Örvakross uses only components whose licences allow reuse. Full licence texts that are shipped with the app are in `assets/licenses/`.
 
+The Icelandic clue database is a separate file, `assets/words/is.json.gz`, under CC BY-SA 4.0. See `assets/words/IS-CLUES-LICENSE.txt`.
+
 ## App code
 
 The Flutter app code in this repository is the project source. Third-party packages keep their own licences.
@@ -24,12 +26,29 @@ The Flutter app code in this repository is the project source. Third-party packa
 
 Noto Sans, copyright 2018 The Noto Project Authors. SIL Open Font License 1.1. See `assets/licenses/NotoSans-OFL.txt`.
 
-## Word lists and clues
+## Icelandic words and clues
 
-- Icelandic answers come from the public-domain spelling list of Orðabók Háskólans. See `assets/licenses/Icelandic-wordlist.txt`.
-- English answers come from the public-domain ENABLE list, filtered with the MIT FrequencyWords list. See `assets/licenses/ENABLE.txt`.
-- Starter clues written for this project are original.
-- Other clues were shortened from Wiktionary definitions. Wiktionary text is CC BY-SA 4.0 and GFDL. See `assets/licenses/Wiktionary-NOTICE.txt`.
+`assets/words/is.json.gz` is CC BY-SA 4.0 because it contains shortened definitions from Íslensk nútímamálsorðabók, December 2023 release. Share-alike means an adapted copy of that database must be offered under CC BY-SA 4.0, with credit and a note of changes. The game code and drawings are separate works bundled with the database.
+
+- Íslensk nútímamálsorðabók, December 2023. Halldóra Jónsdóttir and Þórdís Úlfarsdóttir. CC BY-SA 4.0. Definitions shortened into clues.
+- Frequency lists for Icelandic 23.06, Þórunn Arnardóttir and Anton Karl Ingason, CC BY 4.0.
+- Vocabulary lists for Icelandic CEFR levels, CC BY 4.0.
+- Íslenskt orðanet, CC BY 4.0.
+- IceWordNet, Eiríkur Rögnvaldsson, CC BY 3.0.
+- English-Icelandic glossary 21.09, CC BY 4.0, used only for picture-hint ids in the source dataset.
+
+## English words and clues
+
+`assets/words/en.json.gz` is CC BY 4.0.
+
+- Open English WordNet 2025, CC BY 4.0. This work is based on Princeton WordNet. See `assets/licenses/OpenEnglishWordNet-and-Princeton-notice.txt`.
+- Wikidata English lexemes, CC0 1.0.
+- ESDB / SCOWL, Copyright 2000-2026 by Kevin Atkinson. See `assets/licenses/ESDB-SCOWL-copyright.txt`.
+- Google Books Ngram Corpus version 20200217, CC BY 3.0.
+
+## Changes made for the game
+
+Unused source fields were removed. Function words and vague clues were excluded. The files are stored as gzip JSON.
 
 ## Picture clues
 

@@ -1,0 +1,14 @@
+English clue database licence
+
+The English word and clue file assets/words/en.json.gz is licensed under
+Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Sources: Open English WordNet 2025 (based on Princeton WordNet), Wikidata
+English lexemes (CC0), ESDB/SCOWL (MIT-like notice), and Google Books
+Ngram counts (CC BY 3.0).
+
+Changes made here: unused fields were removed; function words and vague
+clues were excluded; glosses were already shortened in the source dataset.
+
+Full licence texts are in assets/licenses/.
