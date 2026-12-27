@@ -66,7 +66,7 @@ flutter build apk --release --split-per-abi -P force-version-code-ignoring-abi=t
 
 The arm64 phone file is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. The extra `-P` flag keeps `versionCode` equal to the build number. Without it, a split build adds 2000 for arm64, and a later update with a plain build number would not install over that APK.
 
-The current app version is `0.1.2` and the current build number is `3`, from `pubspec.yaml`. The next APK must use a higher build number, for example `0.1.3+4`.
+The current app version is `0.2.0` and the current build number is `4`, from `pubspec.yaml`. The next APK must use a higher build number, for example `0.2.1+5`.
 
 ## Web fullscreen
 
