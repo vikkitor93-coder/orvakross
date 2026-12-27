@@ -1,0 +1,37 @@
+# Architecture
+
+Örvakross is one Flutter app. Game rules do not depend on widgets, so later work can change the screens without rewriting the rules.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `lib/core/game_config.dart` | Scoring, rack size, campaign size, seed formulas, app version |
+| `lib/core/strings.dart` | Every user-facing string, Icelandic and English |
+| `lib/core/seeded_random.dart` | The only random source |
+| `lib/core/error_log.dart` | In-memory error log |
+| `lib/theme/app_theme.dart` | Both themes and every colour |
+| `lib/puzzle/` | Puzzle JSON, word banks, seeded generator |
+| `lib/game/` | Match state, scoring, computer opponent |
+| `lib/save/` | Profile, backup zip, handoff text, save migration |
+| `lib/ui/` | Screens, board, drag, picture clues |
+| `assets/words/` | Swappable word lists |
+| `assets/fonts/` | Noto Sans |
+
+## Puzzle generation
+
+`PuzzleGenerator` builds a Scandinavian block grid from a seed. A clue border surrounds letter runs. The run length is 3 on early boards and 4 on later campaign packs. The filler places words so every letter matches both its across word and its down word. The same seed and word bank always produce the same board.
+
+Daily puzzles use the date seed. Campaign puzzles use the campaign seed. Quick matches use the quick-match seed. The seed formulas are in `GameConfig`.
+
+## Match
+
+A match deals tiles from the unrevealed solution letters. A tile is accepted only when its letter equals the cell solution. Placed tiles stay on the board until the player submits, returns them, or the turn ends. The computer uses the same placement rules. Its choices come from the match seed and the turn number.
+
+## Save and backup
+
+The profile is stored locally with `shared_preferences`. Export writes a zip with `save.json` and `HANDOFF.md`. Import validates the zip, migrates older versions, shows a preview, and replaces progress only after confirmation.
+
+## Release and developer builds
+
+`kReleaseMode` hides the developer screen and forces developer mode off. Debug and profile builds can open it from the About page.

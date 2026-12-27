@@ -1,0 +1,14 @@
+Icelandic spelling word list
+
+The Icelandic crossword answers are taken from the Icelandic spelling word list
+developed by Orðabók Háskólans in cooperation with Reiknistofnun Háskóla Íslands.
+That word list was released into the public domain. Further modifications of the
+word list were also released into the public domain.
+
+The copy used here was the LibreOffice Icelandic dictionary word list
+(is.dic). Affix flags, names, and words outside length 3 to 6 were removed.
+
+Some clues were shortened from definitions on the Icelandic Wiktionary
+(https://is.wiktionary.org). Wiktionary text is available under Creative Commons
+Attribution-ShareAlike 4.0 and the GNU Free Documentation License.
+See assets/licenses/Wiktionary-NOTICE.txt.
