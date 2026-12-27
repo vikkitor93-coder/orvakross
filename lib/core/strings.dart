@@ -97,7 +97,7 @@ const Map<String, String> _is = {
   'emptyAwards': 'Verðlaun birtast þegar daglegum þrautum er lokið.',
   'emptyAchievements': 'Afrek opnast þegar þú spilar.',
   'guideBody':
-      'Dragðu flísar af bakkanum á auða stafi. Aðeins réttur stafur festist. Ýttu á hakann til að staðfesta. Pass sleppir leik. Skipta skiptir völdum flísum og passar. Vísbending sýnir hvert stafirnir geta farið. Orð gefur bónus þegar það klárast.',
+      'Dragðu flísar af bakkanum á auða stafi. Aðeins réttur stafur festist. Ýttu á hakann til að staðfesta. Pass sleppir leik. Skipta skiptir völdum flísum og passar. Vísbending sýnir hvert stafirnir geta farið. Orð gefur bónus þegar það klárast. Dagleg þraut er ein á dag, sama fyrir alla, og fyrri dagar má spila aftur.',
   'tut1': 'Dragðu flís á reit. Haltu fingrinum aðeins neðan við flísina.',
   'tut2': 'Rangt stafur fer aftur á bakkann. Réttur stafur bíður þar til þú staðfestir.',
   'tut3': 'Þegar þú hefur lagt flís verður Pass að haka. Ýttu á hann til að ljúka leiknum.',
@@ -128,6 +128,16 @@ const Map<String, String> _is = {
   'yourTurn': 'Þinn leikur',
   'loading': 'Hleður',
   'fullscreen': 'Allur skjárinn',
+  // --- Daily puzzle (daily agent) ---
+  'dailyStreak': 'Röð',
+  'dailyBestTime': 'Besti tími',
+  'dailyNoTime': '—',
+  'dailyPlayAgain': 'Spila aftur',
+  'dailyTime': 'Tími',
+  'dailyDone': 'Þraut lokið',
+  'dailyReplayHint': 'Ýttu á dag til að spila hann aftur.',
+  'dailyInProgress': 'Í gangi',
+  // --- end Daily puzzle ---
 };
 
 const Map<String, String> _en = {
@@ -212,7 +222,7 @@ const Map<String, String> _en = {
   'emptyAwards': 'Awards appear when daily puzzles are finished.',
   'emptyAchievements': 'Achievements open as you play.',
   'guideBody':
-      'Drag tiles from the rack onto empty letter cells. Only the correct letter stays. Press the check to submit. Pass skips the turn. Swap replaces chosen tiles and passes. Hint shows where your letters can go. A finished word gives a bonus.',
+      'Drag tiles from the rack onto empty letter cells. Only the correct letter stays. Press the check to submit. Pass skips the turn. Swap replaces chosen tiles and passes. Hint shows where your letters can go. A finished word gives a bonus. The daily puzzle is one board per day, the same for everyone, and past days can be replayed.',
   'tut1': 'Drag a tile onto a cell. Keep your finger a little below the tile.',
   'tut2': 'A wrong letter returns to the rack. A correct letter waits until you submit.',
   'tut3': 'After you place a tile, Pass becomes a check. Press it to end the turn.',
@@ -243,4 +253,14 @@ const Map<String, String> _en = {
   'yourTurn': 'Your turn',
   'loading': 'Loading',
   'fullscreen': 'Fullscreen',
+  // --- Daily puzzle (daily agent) ---
+  'dailyStreak': 'Streak',
+  'dailyBestTime': 'Best time',
+  'dailyNoTime': '—',
+  'dailyPlayAgain': 'Play again',
+  'dailyTime': 'Time',
+  'dailyDone': 'Puzzle finished',
+  'dailyReplayHint': 'Tap a day to play it again.',
+  'dailyInProgress': 'Open',
+  // --- end Daily puzzle ---
 };

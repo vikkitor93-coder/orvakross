@@ -20,7 +20,11 @@ The live profile is stored on the device under the key `orvakross.profile.v1`. E
     "tutorialDone": false
   },
   "campaign": { "completed": { "1": [1, 2] } },
-  "daily": { "stars": { "20261227": 3 } },
+  "daily": {
+    "stars": { "20261227": 3 },
+    "bestTimesMs": { "20261227": 84000 },
+    "runs": {}
+  },
   "stats": {},
   "awards": [],
   "achievements": [],
@@ -33,6 +37,8 @@ The live profile is stored on the device under the key `orvakross.profile.v1`. E
 - `settings.theme` is `bright` or `warm`.
 - `campaign.completed` maps a pack number to the finished level numbers.
 - `daily.stars` maps a date seed `YYYYMMDD` to 1, 2, or 3 stars.
+- `daily.bestTimesMs` maps a date seed to the best solo finish time in milliseconds.
+- `daily.runs` maps a date seed to a solo daily run. The run stores the full puzzle so a resume does not need the word list.
 - `stats` holds totals only.
 - `games` holds match objects, including the full puzzle, racks, locked cells, pending tiles, scores, seed, and strength.
 - Each rack tile stores `slot`, the fixed rack position from 0 to 4. Older saves without `slot` get positions from their list order.

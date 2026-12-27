@@ -130,6 +130,8 @@ String buildHandoff(Profile profile) {
   buf.writeln('- settings.tutorialDone: whether the short tutorial was finished or skipped.');
   buf.writeln('- campaign.completed: map of pack number to finished level numbers.');
   buf.writeln('- daily.stars: map of date YYYYMMDD to stars from 1 to 3.');
+  buf.writeln('- daily.bestTimesMs: map of date YYYYMMDD to the best finish time in milliseconds.');
+  buf.writeln('- daily.runs: map of date YYYYMMDD to a solo daily run, including the full puzzle, locked cells, rack, bag, pending tiles, elapsed time and hints.');
   buf.writeln('- stats: totals only. gamesPlayed, gamesWon, lettersPlaced, hintsUsed, quickMatches, campaignLevels, dailyFinished.');
   buf.writeln('- awards: daily dates finished with 3 stars, stored as daily-YYYYMMDD.');
   buf.writeln('- achievements: unlocked achievement ids.');
@@ -157,8 +159,13 @@ String buildHandoff(Profile profile) {
     buf.writeln('- Pack $pack: ${levels.length} of ${GameConfig.levelsPerPack} finished${levels.isEmpty ? '' : ' (${levels.join(', ')})'}');
   }
   final starTotal = profile.dailyStars.values.fold(0, (a, b) => a + b);
-  buf.writeln('Daily puzzles finished: ${profile.dailyStars.length}');
+  buf.writeln('Daily puzzles finished: ${profile.dailyProgress.finishedKeys(profile.dailyStars).length}');
   buf.writeln('Daily stars: $starTotal');
+  buf.writeln('Daily streak today: ${profile.dailyProgress.streakOn(DateTime.now(), profile.dailyStars)}');
+  final bestDates = profile.dailyProgress.bestTimesMs.keys.toList()..sort();
+  for (final date in bestDates) {
+    buf.writeln('- Daily $date best time ms: ${profile.dailyProgress.bestTimesMs[date]}');
+  }
   final dates = profile.dailyStars.keys.toList()..sort();
   for (final date in dates) {
     buf.writeln('- Daily $date: ${profile.dailyStars[date]} stars, seed $date');
