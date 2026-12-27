@@ -111,6 +111,7 @@ void main() {
     expect(handoff, contains('How to import'));
     expect(handoff, contains('How to extend or migrate'));
     expect(handoff, contains('Daily seed is the date as YYYYMMDD'));
+    expect(handoff, contains('slot, the fixed rack position'));
     expect(archive.findFile('save.json'), isNotNull);
   });
 

@@ -66,7 +66,7 @@ flutter build apk --release
 
 The file is `build/app/outputs/flutter-apk/app-release.apk`.
 
-The current app version is `0.1.0` and the current build number is `1`, from `pubspec.yaml`. The next APK must use a higher build number, for example `0.1.1+2`.
+The current app version is `0.1.1` and the current build number is `2`, from `pubspec.yaml`. The next APK must use a higher build number, for example `0.1.2+3`.
 
 ## Backup
 

@@ -4,15 +4,27 @@ import '../puzzle/puzzle.dart';
 import 'scoring.dart';
 
 class Tile {
-  Tile(this.id, this.letter);
+  Tile(this.id, this.letter, [this.slot = -1]);
 
   final int id;
   final String letter;
 
-  Map<String, Object?> toJson() => {'id': id, 'letter': letter};
+  /// Rack position, 0 to 4. A placed tile keeps this slot so it can return there.
+  final int slot;
 
-  static Tile fromJson(Map<String, Object?> json) =>
-      Tile(json['id'] as int, json['letter'] as String);
+  Tile withSlot(int slot) => Tile(id, letter, slot);
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'letter': letter,
+        if (slot >= 0) 'slot': slot,
+      };
+
+  static Tile fromJson(Map<String, Object?> json) => Tile(
+        json['id'] as int,
+        json['letter'] as String,
+        json['slot'] as int? ?? -1,
+      );
 }
 
 enum MatchMode { quick, campaign, daily }
@@ -97,7 +109,7 @@ class MatchState {
     final opponentRack = <Tile>[];
     void draw(List<Tile> rack) {
       while (rack.length < GameConfig.rackSize && bag.isNotEmpty) {
-        rack.add(bag.removeLast());
+        rack.add(bag.removeLast().withSlot(_freeSlot(rack)));
       }
     }
 
@@ -182,7 +194,7 @@ class MatchState {
     if (tile.letter != cell.solution) return false;
     rack.removeAt(index);
     pending[cellKey(col, row)] = tile.id;
-    _pendingTiles[tile.id] = tile;
+    _pendingTiles[tile.id] = tile.slot >= 0 ? tile : tile.withSlot(index);
     return true;
   }
 
@@ -194,7 +206,11 @@ class MatchState {
     if (tileId == null) return false;
     final tile = _pendingTiles.remove(tileId);
     if (tile == null) return false;
-    rackFor(player: playerTurn).add(tile);
+    final rack = rackFor(player: playerTurn);
+    final slot = tile.slot >= 0 && rack.every((t) => t.slot != tile.slot)
+        ? tile.slot
+        : _freeSlot(rack);
+    rack.add(tile.withSlot(slot));
     return true;
   }
 
@@ -287,7 +303,29 @@ class MatchState {
 
   void _refill(List<Tile> rack) {
     while (rack.length < GameConfig.rackSize && bag.isNotEmpty) {
-      rack.add(bag.removeLast());
+      rack.add(bag.removeLast().withSlot(_freeSlot(rack)));
+    }
+  }
+
+  static int _freeSlot(List<Tile> rack) {
+    final used = {for (final tile in rack) tile.slot};
+    for (var slot = 0; slot < GameConfig.rackSize; slot++) {
+      if (!used.contains(slot)) return slot;
+    }
+    return rack.length;
+  }
+
+  static void _normalizeSlots(List<Tile> rack) {
+    final used = <int>{};
+    for (var i = 0; i < rack.length; i++) {
+      final tile = rack[i];
+      if (tile.slot >= 0 && tile.slot < GameConfig.rackSize && used.add(tile.slot)) {
+        continue;
+      }
+      rack[i] = tile.withSlot(-1);
+    }
+    for (var i = 0; i < rack.length; i++) {
+      if (rack[i].slot < 0) rack[i] = rack[i].withSlot(_freeSlot(rack));
     }
   }
 
@@ -378,6 +416,8 @@ class MatchState {
     for (final tile in _tiles(json['pendingTiles'])) {
       state._pendingTiles[tile.id] = tile;
     }
+    _normalizeSlots(state.playerRack);
+    _normalizeSlots(state.opponentRack);
     return state;
   }
 

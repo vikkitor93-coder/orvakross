@@ -43,7 +43,7 @@ void main() {
     // If the dealt rack lacks that letter, the test still checks a legal drag
     // only when the letter is present. Force the needed letter onto the rack.
     if (tile.letter != needed) {
-      match.playerRack[0] = Tile(tile.id, needed);
+      match.playerRack[0] = Tile(tile.id, needed, tile.slot);
     }
     final dragTile = match.playerRack.firstWhere((t) => t.letter == needed);
 
@@ -79,5 +79,52 @@ void main() {
 
     expect(match.pending, isEmpty);
     expect(match.playerRack.any((t) => t.id == dragTile.id), isTrue);
+  });
+
+  testWidgets('a wrong letter leaves the cell and returns to its rack slot', (tester) async {
+    final store = _MemoryStore();
+    final app = AppState(store);
+    app.profile = store.profile;
+    app.ready = true;
+    final match = MatchState.start(
+      id: 'reject',
+      mode: MatchMode.quick,
+      seed: 3,
+      puzzle: tinyPuzzle(),
+      strength: OpponentStrength.easy,
+    );
+    final target = match.puzzle.letterCells.firstWhere((p) => !match.isLocked(p[0], p[1]));
+    final needed = match.puzzle.cellAt(target[0], target[1]).solution!;
+    final wrong = match.playerRack.firstWhere(
+      (t) => t.letter != needed,
+      orElse: () => match.playerRack.first,
+    );
+    if (wrong.letter == needed) {
+      match.playerRack[0] = Tile(wrong.id, needed == 'A' ? 'B' : 'A', wrong.slot);
+    }
+    final dragTile = match.playerRack.firstWhere((t) => t.letter != needed);
+    final slot = dragTile.slot;
+
+    await tester.pumpWidget(MaterialApp(
+      home: GameScreen(app: app, match: match),
+    ));
+    await tester.pumpAndSettle();
+
+    final tileFinder = find.byKey(ValueKey('tile-${dragTile.id}'));
+    final cellFinder = find.byKey(ValueKey('cell-${target[0]}-${target[1]}'));
+    final start = tester.getCenter(tileFinder);
+    final cell = tester.getCenter(cellFinder);
+    final gesture = await tester.startGesture(start);
+    await gesture.moveTo(cell.translate(0, 50));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(match.pending, isEmpty);
+    expect(match.playerRack.any((t) => t.id == dragTile.id && t.slot == slot), isTrue);
+    expect(find.byKey(ValueKey('tile-${dragTile.id}')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

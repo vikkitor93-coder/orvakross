@@ -136,7 +136,7 @@ String buildHandoff(Profile profile) {
   buf.writeln('- games: matches still stored, including finished ones kept for resume until cleared.');
   buf.writeln('- games[].seed: the seed that rebuilds the puzzle.');
   buf.writeln('- games[].puzzle: the full generated board, so a resume does not depend on the word list.');
-  buf.writeln('- games[].playerRack, opponentRack, bag: tiles with id and letter.');
+  buf.writeln('- games[].playerRack, opponentRack, bag: tiles with id and letter. Rack tiles also store slot, the fixed rack position from 0 to 4.');
   buf.writeln('- games[].locked: cells already scored, as col,row.');
   buf.writeln('- games[].pending: tiles placed but not submitted.');
   buf.writeln('- games[].playerScore, opponentScore, playerTurn, hintsLeft, turnNumber, finished.');

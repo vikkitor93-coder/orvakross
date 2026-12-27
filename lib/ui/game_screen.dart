@@ -25,11 +25,17 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateMixin {
   late MatchState match;
   final _boardKey = GlobalKey();
+  final _slotKeys = List<GlobalKey>.generate(GameConfig.rackSize, (_) => GlobalKey());
   int? _dragTileId;
   Offset? _dragGlobal;
+  int? _rejectTileId;
+  String? _rejectLetter;
+  Offset? _rejectFrom;
+  Offset? _rejectTo;
+  late final AnimationController _reject;
   List<List<int>> _hintCells = const [];
   String? _toast;
   bool _busy = false;
@@ -41,9 +47,27 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     match = widget.match;
+    _reject = AnimationController(vsync: this, duration: const Duration(milliseconds: 640))
+      ..addListener(() => setState(() {}))
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _rejectTileId = null;
+            _rejectLetter = null;
+            _rejectFrom = null;
+            _rejectTo = null;
+          });
+        }
+      });
     if (!match.playerTurn && !match.finished) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _runComputer());
     }
+  }
+
+  @override
+  void dispose() {
+    _reject.dispose();
+    super.dispose();
   }
 
   Future<void> _persist() => widget.app.saveMatch(match);
@@ -130,12 +154,34 @@ class _GameScreenState extends State<GameScreen> {
       match.returnPending(int.parse(parts[0]), int.parse(parts[1]));
     }
 
+    final tile = _tile(tileId);
     final placed = match.placeFromRack(tileId, col, row);
     if (!placed) {
       _show(widget.app.s('wrongTile'));
+      final cell = match.puzzle.cellAt(col, row);
+      if (tile != null && cell.kind == CellKind.letter) {
+        final cellSize = boardBox.size.width / match.puzzle.cols;
+        final cellCenter = boardBox.localToGlobal(
+          Offset((col + 0.5) * cellSize, (row + 0.5) * cellSize),
+        );
+        _startReject(tile, cellCenter);
+      }
     }
     setState(() {});
     _persist();
+  }
+
+  void _startReject(Tile tile, Offset cellGlobal) {
+    final root = context.findRenderObject() as RenderBox?;
+    final slot = tile.slot.clamp(0, GameConfig.rackSize - 1);
+    final slotBox = _slotKeys[slot].currentContext?.findRenderObject() as RenderBox?;
+    if (root == null || slotBox == null) return;
+    _rejectTileId = tile.id;
+    _rejectLetter = tile.letter;
+    _rejectFrom = root.globalToLocal(cellGlobal);
+    final slotCenter = slotBox.localToGlobal(slotBox.size.center(Offset.zero));
+    _rejectTo = root.globalToLocal(slotCenter);
+    _reject.forward(from: 0);
   }
 
   final _rackKey = GlobalKey();
@@ -153,16 +199,18 @@ class _GameScreenState extends State<GameScreen> {
               children: [
                 _topBar(s, c),
                 Expanded(child: _board(c)),
-                if (_toast != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
-                  ),
+                SizedBox(
+                  height: 22,
+                  child: _toast == null
+                      ? null
+                      : Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
+                ),
                 _rack(c),
                 _actions(s, c),
               ],
             ),
             if (_dragTileId != null && _dragGlobal != null) _dragGhost(c),
+            if (_rejectTileId != null) _rejectGhost(c),
             if (match.finished) _gameOver(s, c),
           ],
         ),
@@ -249,15 +297,18 @@ class _GameScreenState extends State<GameScreen> {
     } else {
       final locked = match.isLocked(col, row);
       final pendingId = match.pending[cellKey(col, row)];
-      final letter = widget.revealSolution
-          ? cell.solution
-          : match.shownLetter(col, row);
+      final draggingAway = pendingId != null && pendingId == _dragTileId;
+      final letter = draggingAway
+          ? ''
+          : widget.revealSolution
+              ? cell.solution
+              : match.shownLetter(col, row);
       child = Container(
         decoration: BoxDecoration(
           color: hinted ? c.hintFill : c.letterFill,
           border: Border.all(color: c.gridLine, width: 0.6),
         ),
-        child: pendingId != null && !widget.revealSolution
+        child: pendingId != null && !draggingAway && !widget.revealSolution
             ? _woodTile(letter ?? '', size * 0.86, c, lifted: false)
             : Center(
                 child: Text(
@@ -330,8 +381,14 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  Tile? _tileInSlot(int slot) {
+    for (final tile in match.playerRack) {
+      if (tile.slot == slot) return tile;
+    }
+    return null;
+  }
+
   Widget _rack(GameColors c) {
-    final tiles = match.playerRack;
     return Container(
       key: _rackKey,
       height: 72,
@@ -343,19 +400,39 @@ class _GameScreenState extends State<GameScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: SizedBox(
-                key: ValueKey('rack-slot-$i'),
+                key: _slotKeys[i],
                 width: 52,
                 height: 56,
-                child: i < tiles.length
-                    ? Opacity(
-                        opacity: tiles[i].id == _dragTileId ? 0 : 1,
-                        child: _rackTile(tiles[i], c),
-                      )
-                    : const SizedBox.expand(),
+                child: _rackSlot(i, c),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _rackSlot(int slot, GameColors c) {
+    final tile = _tileInSlot(slot);
+    final lifted = tile != null && (tile.id == _dragTileId || tile.id == _rejectTileId);
+    return Stack(
+      key: ValueKey('rack-slot-$slot'),
+      alignment: Alignment.center,
+      children: [
+        if (lifted)
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: c.muted.withValues(alpha: 0.45),
+            ),
+          ),
+        if (tile != null)
+          Opacity(
+            opacity: lifted ? 0 : 1,
+            child: _rackTile(tile, c),
+          ),
+      ],
     );
   }
 
@@ -406,6 +483,23 @@ class _GameScreenState extends State<GameScreen> {
           fontWeight: FontWeight.w800,
           fontSize: size * 0.42,
         ),
+      ),
+    );
+  }
+
+  Widget _rejectGhost(GameColors c) {
+    final from = _rejectFrom;
+    final to = _rejectTo;
+    final letter = _rejectLetter;
+    if (from == null || to == null || letter == null) return const SizedBox.shrink();
+    final raw = _reject.value;
+    final t = raw < 0.28 ? 0.0 : Curves.easeOut.transform((raw - 0.28) / 0.72);
+    final pos = Offset.lerp(from, to, t)!;
+    return Positioned(
+      left: pos.dx - 26,
+      top: pos.dy - 26,
+      child: IgnorePointer(
+        child: _woodTile(letter, 52, c, lifted: t < 0.85),
       ),
     );
   }

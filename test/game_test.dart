@@ -70,6 +70,31 @@ void main() {
     expect(match.returnPending(empty[0], empty[1]), isTrue);
     expect(match.pending, isEmpty);
     expect(match.playerRack.any((t) => t.id == right.id), isTrue);
+    expect(match.playerRack.firstWhere((t) => t.id == right.id).slot, right.slot);
+  });
+
+  test('a returned tile keeps its rack slot', () {
+    final match = MatchState.start(
+      id: 'slot',
+      mode: MatchMode.quick,
+      seed: 7,
+      puzzle: tinyPuzzle(),
+      strength: OpponentStrength.easy,
+    );
+    final tile = match.playerRack.first;
+    final slot = tile.slot;
+    final empty = match.puzzle.letterCells.firstWhere(
+      (p) => !match.isLocked(p[0], p[1]) && match.puzzle.cellAt(p[0], p[1]).solution == tile.letter,
+      orElse: () => match.puzzle.letterCells.firstWhere((p) => !match.isLocked(p[0], p[1])),
+    );
+    if (match.puzzle.cellAt(empty[0], empty[1]).solution != tile.letter) {
+      final index = match.playerRack.indexWhere((t) => t.id == tile.id);
+      match.playerRack[index] = Tile(tile.id, match.puzzle.cellAt(empty[0], empty[1]).solution!, slot);
+    }
+    expect(match.placeFromRack(tile.id, empty[0], empty[1]), isTrue);
+    expect(match.playerRack.any((t) => t.slot == slot), isFalse);
+    expect(match.returnPending(empty[0], empty[1]), isTrue);
+    expect(match.playerRack.firstWhere((t) => t.id == tile.id).slot, slot);
   });
 
   test('scoring counts letters, finished words and a full rack', () {
