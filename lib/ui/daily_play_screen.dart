@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -157,7 +156,7 @@ class _DailyPlayScreenState extends State<DailyPlayScreen> {
                         style: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
                       ),
                       const Spacer(),
-                      if (!kReleaseMode && widget.app.profile.devMode)
+                      if (widget.app.profile.devMode)
                         Text('${s('seed')} ${run.seed}', style: TextStyle(color: c.muted, fontSize: 12)),
                     ],
                   ),
@@ -316,7 +315,11 @@ class _DailyPlayScreenState extends State<DailyPlayScreen> {
                           clue.text,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: c.clueInk, fontSize: (size * 0.16).clamp(7, 11)),
+                          style: TextStyle(
+                            color: c.clueInk,
+                            fontSize: size < 34 ? 9 : (size * 0.22).clamp(10, 13),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                 ),
               ],

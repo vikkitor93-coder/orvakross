@@ -21,7 +21,7 @@ extension PlayDifficultyInfo on PlayDifficulty {
       };
 
   int get maxWordLength => switch (this) {
-        PlayDifficulty.easy => 5,
+        PlayDifficulty.easy => 6,
         PlayDifficulty.medium => 6,
         PlayDifficulty.hard => 7,
         PlayDifficulty.expert => 8,

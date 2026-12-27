@@ -19,7 +19,12 @@ class TestPuzzleSource implements PuzzleSource {
   const TestPuzzleSource();
 
   @override
-  Puzzle generate(int seed, String language, String difficulty) {
+  Puzzle generate({
+    required int seed,
+    required String language,
+    required String difficulty,
+    String layout = 'random',
+  }) {
     if (!isPuzzleLanguage(language)) {
       throw ArgumentError.value(language, 'language', 'must be is or en');
     }
@@ -27,7 +32,7 @@ class TestPuzzleSource implements PuzzleSource {
       throw ArgumentError.value(
         difficulty,
         'difficulty',
-        'must be easy, medium or hard',
+        'must be easy, medium, hard or expert',
       );
     }
     final spec = _specFor(difficulty);

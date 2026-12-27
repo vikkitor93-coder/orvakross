@@ -6,13 +6,15 @@ import 'core/game_config.dart';
 import 'core/strings.dart';
 import 'daily/daily_run.dart';
 import 'daily/daily_seed.dart';
-import 'daily/puzzle_source.dart';
-import 'daily/test_puzzle_source.dart';
 import 'game/match.dart';
 import 'game/opponent.dart';
+import 'puzzle/bank_puzzle_source.dart';
 import 'puzzle/campaign.dart';
+import 'puzzle/difficulty.dart';
 import 'puzzle/generator.dart';
+import 'puzzle/layout.dart';
 import 'puzzle/puzzle.dart';
+import 'puzzle/puzzle_source.dart';
 import 'puzzle/word_bank.dart';
 import 'quick/puzzle_source.dart';
 import 'quick/quick_match.dart';
@@ -22,12 +24,12 @@ import 'theme/app_theme.dart';
 
 class AppState extends ChangeNotifier {
   AppState(this.store, {PuzzleSource? puzzleSource, PuzzleSource? puzzles})
-      : puzzleSource = puzzleSource ?? const TestPuzzleSource(),
-        puzzles = puzzles ?? defaultPuzzleSource;
+      : puzzleSource = puzzleSource,
+        puzzles = puzzles ?? puzzleSource;
 
   final ProfileStore store;
-  final PuzzleSource puzzleSource;
-  final PuzzleSource puzzles;
+  PuzzleSource? puzzleSource;
+  PuzzleSource? puzzles;
   Profile profile = Profile.fresh();
   WordBank? icelandic;
   WordBank? english;
@@ -44,7 +46,6 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     try {
       profile = await store.load();
-      if (kReleaseMode) profile.devMode = false;
       final isRaw = await rootBundle.load('assets/words/is.json.gz');
       final enRaw = await rootBundle.load('assets/words/en.json.gz');
       icelandic = WordBank.parseBytes(isRaw.buffer.asUint8List());
@@ -53,6 +54,9 @@ class AppState extends ChangeNotifier {
       final enCampaign = await rootBundle.load('assets/campaign/en.json.gz');
       icelandicCampaign = parseCampaignBoards(isCampaign.buffer.asUint8List());
       englishCampaign = parseCampaignBoards(enCampaign.buffer.asUint8List());
+      final source = BankPuzzleSource({'is': icelandic!, 'en': english!});
+      puzzleSource ??= source;
+      puzzles ??= source;
       ready = true;
     } catch (e, st) {
       loadError = e.toString();
@@ -62,14 +66,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> persist() async {
-    if (kReleaseMode) profile.devMode = false;
     await store.save(profile);
     notifyListeners();
   }
 
   Future<void> replaceProfile(Profile next) async {
     profile = next;
-    if (kReleaseMode) profile.devMode = false;
     await persist();
   }
 
@@ -80,18 +82,22 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<MatchState> startQuick(OpponentStrength strength) async {
+  Future<MatchState> startQuick(
+    OpponentStrength strength, {
+    String layout = 'random',
+  }) async {
     profile.matchCounter++;
     final seed = GameConfig.quickMatchSeed(
       profile.matchCounter,
       strength.indexValue,
     );
     final match = startQuickMatch(
-      source: puzzles,
+      source: puzzles!,
       id: 'quick-${profile.matchCounter}',
       seed: seed,
       language: profile.puzzleLanguage,
       strength: strength,
+      layout: layout,
     );
     profile.games.removeWhere((g) => g.mode == MatchMode.quick && g.finished);
     profile.games.add(match);
@@ -102,7 +108,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<MatchState> startSharedQuick(ShareCode code) async {
-    final match = startMatchFromShareCode(source: puzzles, code: code);
+    final match = startMatchFromShareCode(source: puzzles!, code: code);
     profile.games.removeWhere((g) => g.id == match.id);
     profile.games.add(match);
     profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
@@ -159,7 +165,7 @@ class AppState extends ChangeNotifier {
     return match;
   }
 
-  Future<DailyRun> startDailyRun(DateTime date, {int difficulty = 2}) async {
+  Future<DailyRun> startDailyRun(DateTime date, {String? difficulty}) async {
     final day = dailyCalendarDay(date);
     if (isFutureDaily(day, DateTime.now())) {
       throw StateError('Future daily puzzles stay closed');
@@ -172,15 +178,17 @@ class AppState extends ChangeNotifier {
       return open;
     }
     final seed = dailySeedFromDate(day);
-    final puzzle = puzzleSource.generate(
+    final level = difficulty ?? dailyDifficultyFor(day).id;
+    final puzzle = puzzleSource!.generate(
       seed: seed,
       language: profile.puzzleLanguage,
-      difficulty: difficulty,
+      difficulty: level,
+      layout: dailyLayoutFor(seed).id,
     );
     final run = DailyRun.start(
       dateKey: key,
       puzzle: puzzle,
-      difficulty: difficulty,
+      difficulty: PlayDifficulty.values.indexOf(parseDifficulty(level)) + 1,
       nowMs: DateTime.now().millisecondsSinceEpoch,
     );
     profile.dailyProgress.runs[key] = run;

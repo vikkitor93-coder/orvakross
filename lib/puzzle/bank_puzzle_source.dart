@@ -1,4 +1,5 @@
 import '../core/game_config.dart';
+import '../core/seeded_random.dart';
 import 'arrow_generator.dart';
 import 'difficulty.dart';
 import 'generator.dart';
@@ -64,12 +65,14 @@ Puzzle generateLaidOut({
         : 3;
     final cols = block == 4 ? 11 : 8;
     final rows = block == 4 ? 11 : 12;
+    // 3-letter squares need at least tier 3 in both banks.
+    final tier = difficulty.maxTier < 3 ? 3 : difficulty.maxTier;
     final puzzle = PuzzleGenerator(bank).generate(
       seed: seed,
       cols: cols,
       rows: rows,
       block: block,
-      maxDifficulty: difficulty.maxTier,
+      maxDifficulty: tier,
       starterFraction: difficulty.starterFraction,
       id: id ?? 'seed-$seed',
     );
@@ -86,12 +89,107 @@ Puzzle generateLaidOut({
       difficulty: difficulty.id,
     );
   }
+  if (layout == PuzzleLayout.silhouette) {
+    return _silhouette(bank, seed, difficulty, id);
+  }
   return ArrowCrosswordGenerator(bank).generate(
     seed: seed,
     layout: layout,
     difficulty: difficulty,
     id: id,
   );
+}
+
+Puzzle _silhouette(
+  WordBank bank,
+  int seed,
+  PlayDifficulty difficulty,
+  String? id,
+) {
+  final base = ArrowCrosswordGenerator(bank).generate(
+    seed: seed,
+    layout: PuzzleLayout.medium9,
+    difficulty: difficulty,
+    id: id ?? 'seed-$seed',
+  );
+  final cols = base.cols;
+  final rows = base.rows;
+  final cells = [...base.cells];
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      if (!layoutMask(PuzzleLayout.silhouette, c, r)) {
+        cells[r * cols + c] = PuzzleCell.block();
+      }
+    }
+  }
+
+  bool letter(int c, int r) =>
+      c >= 0 &&
+      r >= 0 &&
+      c < cols &&
+      r < rows &&
+      cells[r * cols + c].kind == CellKind.letter;
+
+  final words = <WordSlot>[];
+  for (final word in base.words) {
+    final kept = word.cells
+        .where((cell) => letter(cell[0], cell[1]))
+        .toList();
+    if (kept.length != word.cells.length || kept.length < 3) continue;
+    words.add(word);
+  }
+
+  final covered = <String>{
+    for (final word in words)
+      for (final cell in word.cells) '${cell[0]},${cell[1]}',
+  };
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      if (cells[r * cols + c].kind == CellKind.letter &&
+          !covered.contains('$c,$r')) {
+        cells[r * cols + c] = PuzzleCell.block();
+      }
+    }
+  }
+
+  // Drop clue cells that no longer start a kept word.
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      final cell = cells[r * cols + c];
+      if (cell.kind != CellKind.clue) continue;
+      final clues = cell.clues.where((clue) {
+        return words.any((word) => word.clue == clue.text && word.dir == clue.dir);
+      }).toList();
+      cells[r * cols + c] =
+          clues.isEmpty ? PuzzleCell.block() : PuzzleCell.clue(clues);
+    }
+  }
+
+  final starters = base.starters
+      .where((pos) => cells[pos[1] * cols + pos[0]].kind == CellKind.letter)
+      .toList();
+  final puzzle = Puzzle(
+    id: id ?? 'seed-$seed',
+    seed: seed,
+    language: bank.language,
+    cols: cols,
+    rows: rows,
+    cells: cells,
+    words: words,
+    starters: starters.length >= 2 ? starters : [
+      for (var r = 0; r < rows; r++)
+        for (var c = 0; c < cols; c++)
+          if (cells[r * cols + c].kind == CellKind.letter) [c, r],
+    ].take(2).toList(),
+    layout: PuzzleLayout.silhouette.id,
+    difficulty: difficulty.id,
+  );
+  final bent = addBentArrows(puzzle, SeededRandom(mixSeed([seed, 77])));
+  final problem = validatePuzzle(bent);
+  if (problem != null || bent.words.length < 4) {
+    throw StateError('silhouette failed: $problem');
+  }
+  return bent;
 }
 
 Puzzle generateDailyBoard(WordBank bank, DateTime date) {

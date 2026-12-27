@@ -15,10 +15,16 @@ class TestPuzzleSource implements PuzzleSource {
   Puzzle generate({
     required int seed,
     required String language,
-    required int difficulty,
+    required String difficulty,
+    String layout = 'random',
   }) {
     final lang = language == 'en' ? 'en' : 'is';
-    final maxDifficulty = difficulty.clamp(1, 3);
+    final maxDifficulty = switch (difficulty) {
+      'easy' => 1,
+      'hard' => 3,
+      'expert' => 3,
+      _ => 2,
+    };
     final words = testWordsFor(lang)
         .where((w) => w.word.length == 3 && w.difficulty <= maxDifficulty)
         .toList();

@@ -1,5 +1,8 @@
 import '../core/game_config.dart';
 import '../core/seeded_random.dart';
+import 'bank_puzzle_source.dart';
+import 'difficulty.dart';
+import 'layout.dart';
 import 'puzzle.dart';
 import 'word_bank.dart';
 
@@ -479,38 +482,15 @@ String _clueFor(WordEntry entry, SeededRandom rng) {
 }
 
 Puzzle generateDaily(WordBank bank, DateTime date) {
-  return PuzzleGenerator(bank).generate(
-    seed: GameConfig.dailySeed(date),
-    cols: playCols,
-    rows: playRows,
-    block: playBlock,
-    maxDifficulty: 3,
-    starterFraction: 0.2,
-    id: 'daily-${GameConfig.dailySeed(date)}',
-  );
-}
-
-Puzzle generateCampaign(WordBank bank, int pack, int level) {
-  final spec = packSpec(pack);
-  return PuzzleGenerator(bank).generate(
-    seed: GameConfig.campaignSeed(pack, level),
-    cols: spec.cols,
-    rows: spec.rows,
-    block: spec.block,
-    maxDifficulty: spec.maxDifficulty,
-    starterFraction: spec.starterFraction,
-    id: 'campaign-$pack-$level',
-  );
+  return generateDailyBoard(bank, date);
 }
 
 Puzzle generateQuick(WordBank bank, int seed) {
-  return PuzzleGenerator(bank).generate(
+  return generateLaidOut(
+    bank: bank,
     seed: seed,
-    cols: playCols,
-    rows: playRows,
-    block: playBlock,
-    maxDifficulty: 3,
-    starterFraction: 0.2,
+    layout: PuzzleLayout.medium9,
+    difficulty: PlayDifficulty.medium,
     id: 'quick-$seed',
   );
 }

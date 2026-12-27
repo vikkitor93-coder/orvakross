@@ -11,6 +11,7 @@ void main() {
       WordBank.parseBytes(File('assets/words/is.json.gz').readAsBytesSync());
   final english =
       WordBank.parseBytes(File('assets/words/en.json.gz').readAsBytesSync());
+  var failed = 0;
   for (final bank in [icelandic, english]) {
     for (final layout in PuzzleLayout.values) {
       for (final difficulty in PlayDifficulty.values) {
@@ -34,13 +35,19 @@ void main() {
             'letters=${puzzle.letterCells.length} uncovered=$uncovered '
             'valid=${validatePuzzle(puzzle)} ${sw.elapsedMilliseconds}ms',
           );
+          if (uncovered != 0 || validatePuzzle(puzzle) != null) failed++;
         } catch (e) {
           sw.stop();
+          failed++;
           stdout.writeln(
             '${bank.language} ${layout.id} ${difficulty.id}: FAIL $e ${sw.elapsedMilliseconds}ms',
           );
         }
       }
     }
+  }
+  if (failed > 0) {
+    stderr.writeln('failed $failed');
+    exit(1);
   }
 }

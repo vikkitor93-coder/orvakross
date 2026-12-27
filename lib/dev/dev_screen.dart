@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../core/error_log.dart';
+import '../puzzle/campaign.dart';
 import '../puzzle/generator.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';

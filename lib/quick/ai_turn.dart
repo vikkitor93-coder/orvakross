@@ -56,6 +56,7 @@ bool opponentPlanIsLegal(MatchState match, List<OpponentMove> plan) {
     OpponentStrength.easy => 1,
     OpponentStrength.medium => 2,
     OpponentStrength.hard => GameConfig.rackSize,
+    OpponentStrength.expert => GameConfig.rackSize,
   };
   final placements = plan.where((m) => m.tileId != null).length;
   if (placements > limit) return false;
@@ -66,4 +67,5 @@ int placementLimitFor(OpponentStrength strength) => switch (strength) {
       OpponentStrength.easy => 1,
       OpponentStrength.medium => 2,
       OpponentStrength.hard => GameConfig.rackSize,
+      OpponentStrength.expert => GameConfig.rackSize,
     };

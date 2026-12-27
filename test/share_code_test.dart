@@ -19,12 +19,13 @@ void main() {
     ];
     for (final sample in samples) {
       final encoded = sample.encode();
-      expect(encoded.split('-'), hasLength(4));
+      expect(encoded.split('-'), hasLength(6));
       final parsed = ShareCode.tryParse(encoded);
       expect(parsed, isNotNull, reason: encoded);
       expect(parsed!.seed, sample.seed);
       expect(parsed.language, sample.language);
       expect(parsed.difficulty, sample.difficulty);
+      expect(parsed.layout, sample.layout);
       expect(ShareCode.tryParse(encoded.toLowerCase())!.seed, sample.seed);
       expect(ShareCode.tryParse('  ${encoded.replaceAll('-', ' - ')}  ')!.difficulty,
           sample.difficulty);
@@ -37,30 +38,35 @@ void main() {
     final parts = encoded.split('-');
     expect(ShareCode.tryParse(encoded), isNotNull);
 
-    expect(ShareCode.tryParse('EN-${parts[1]}-${parts[2]}-${parts[3]}'), isNull);
-    expect(ShareCode.tryParse('${parts[0]}-H-${parts[2]}-${parts[3]}'), isNull);
-    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-500011-${parts[3]}'), isNull);
+    expect(ShareCode.tryParse('2-EN-${parts[2]}-${parts[3]}-${parts[4]}-${parts[5]}'), isNull);
+    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-H-${parts[3]}-${parts[4]}-${parts[5]}'), isNull);
+    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-S7-${parts[4]}-${parts[5]}'), isNull);
+    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-${parts[3]}-500011-${parts[5]}'), isNull);
 
-    final badCheck = parts[3] == '00' ? '11' : '00';
-    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-$badCheck'), isNull);
+    final badCheck = parts[5] == '00' ? '11' : '00';
+    expect(
+      ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-${parts[3]}-${parts[4]}-$badCheck'),
+      isNull,
+    );
     expect(ShareCode.tryParse('not-a-code'), isNull);
     expect(ShareCode.tryParse(''), isNull);
   });
 
   test('checksum token changes when any field changes', () {
-    final base = checksumToken('is', 'medium', 500010);
-    expect(checksumToken('en', 'medium', 500010), isNot(base));
-    expect(checksumToken('is', 'hard', 500010), isNot(base));
-    expect(checksumToken('is', 'medium', 500011), isNot(base));
-    expect(checksumToken('is', 'medium', 500010), base);
+    final base = checksumToken('is', 'medium', 500010, layout: 'M9');
+    expect(checksumToken('en', 'medium', 500010, layout: 'M9'), isNot(base));
+    expect(checksumToken('is', 'hard', 500010, layout: 'M9'), isNot(base));
+    expect(checksumToken('is', 'medium', 500011, layout: 'M9'), isNot(base));
+    expect(checksumToken('is', 'medium', 500010, layout: 'S7'), isNot(base));
+    expect(checksumToken('is', 'medium', 500010, layout: 'M9'), base);
   });
 
   test('the same share code rebuilds the same puzzle', () {
     final code = ShareCode.tryParse(
       const ShareCode(seed: 4242, language: 'is', difficulty: 'hard').encode(),
     )!;
-    final a = source.generate(code.seed, code.language, code.difficulty);
-    final b = source.generate(code.seed, code.language, code.difficulty);
+    final a = source.generate(seed: code.seed, language: code.language, difficulty: code.difficulty);
+    final b = source.generate(seed: code.seed, language: code.language, difficulty: code.difficulty);
     expect(validatePuzzle(a), isNull);
     expect(a.language, 'is');
     expect(a.seed, 4242);
@@ -80,8 +86,8 @@ void main() {
   });
 
   test('language and difficulty change the generated board or starters', () {
-    final icelandic = source.generate(99, 'is', 'easy');
-    final english = source.generate(99, 'en', 'easy');
+    final icelandic = source.generate(seed: 99, language: 'is', difficulty: 'easy');
+    final english = source.generate(seed: 99, language: 'en', difficulty: 'easy');
     expect(icelandic.language, 'is');
     expect(english.language, 'en');
     expect(
@@ -89,8 +95,8 @@ void main() {
       isNot(english.words.map((w) => w.answer).join()),
     );
 
-    final easy = source.generate(99, 'is', 'easy');
-    final hard = source.generate(99, 'is', 'hard');
+    final easy = source.generate(seed: 99, language: 'is', difficulty: 'easy');
+    final hard = source.generate(seed: 99, language: 'is', difficulty: 'hard');
     expect(easy.starters.length, greaterThan(hard.starters.length));
   });
 
@@ -106,8 +112,14 @@ void main() {
   });
 
   test('PuzzleSource.generate rejects unknown language or difficulty', () {
-    expect(() => source.generate(1, 'de', 'easy'), throwsArgumentError);
-    expect(() => source.generate(1, 'is', 'expert'), throwsArgumentError);
+    expect(
+      () => source.generate(seed: 1, language: 'de', difficulty: 'easy'),
+      throwsArgumentError,
+    );
+    expect(
+      () => source.generate(seed: 1, language: 'is', difficulty: 'impossible'),
+      throwsArgumentError,
+    );
     expect(isPuzzleLanguage('is'), isTrue);
     expect(isPuzzleDifficulty('medium'), isTrue);
   });

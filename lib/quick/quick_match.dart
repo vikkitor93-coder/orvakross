@@ -2,10 +2,9 @@ import '../core/game_config.dart';
 import '../game/match.dart';
 import 'puzzle_source.dart';
 import 'share_code.dart';
-import 'test_puzzle_source.dart';
+/// Quick matches receive a [PuzzleSource] from [AppState]. Tests may pass
+/// [TestPuzzleSource]; real play uses the word-bank generator.
 
-/// Default source until the real word data and generator replace it.
-const PuzzleSource defaultPuzzleSource = TestPuzzleSource();
 
 MatchState startQuickMatch({
   required PuzzleSource source,
@@ -13,8 +12,14 @@ MatchState startQuickMatch({
   required int seed,
   required String language,
   required OpponentStrength strength,
+  String layout = 'random',
 }) {
-  final puzzle = source.generate(seed, language, strength.name);
+  final puzzle = source.generate(
+    seed: seed,
+    language: language,
+    difficulty: strength.name,
+    layout: layout,
+  );
   return MatchState.start(
     id: id,
     mode: MatchMode.quick,
@@ -35,6 +40,7 @@ MatchState startMatchFromShareCode({
     seed: code.seed,
     language: code.language,
     strength: code.strength,
+    layout: code.layout,
   );
 }
 
@@ -43,5 +49,6 @@ ShareCode codeForMatch(MatchState match) {
     seed: match.seed,
     language: match.puzzle.language,
     strength: match.strength,
+    layout: match.puzzle.layout,
   );
 }

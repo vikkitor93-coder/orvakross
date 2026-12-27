@@ -74,14 +74,14 @@ void main() {
 
   test('same seed language and difficulty rebuild the same test puzzle', () {
     const source = TestPuzzleSource();
-    final a = source.generate(seed: 20261227, language: 'is', difficulty: 2);
-    final b = source.generate(seed: 20261227, language: 'is', difficulty: 2);
+    final a = source.generate(seed: 20261227, language: 'is', difficulty: 'medium');
+    final b = source.generate(seed: 20261227, language: 'is', difficulty: 'medium');
     expect(validatePuzzle(a), isNull);
     expect(a.words.map((w) => w.answer).toList(), b.words.map((w) => w.answer).toList());
     expect(a.starters, b.starters);
-    final otherDay = source.generate(seed: 20261228, language: 'is', difficulty: 2);
+    final otherDay = source.generate(seed: 20261228, language: 'is', difficulty: 'medium');
     expect(validatePuzzle(otherDay), isNull);
-    final english = source.generate(seed: 20261227, language: 'en', difficulty: 2);
+    final english = source.generate(seed: 20261227, language: 'en', difficulty: 'medium');
     expect(validatePuzzle(english), isNull);
     expect(english.language, 'en');
   });
@@ -90,14 +90,14 @@ void main() {
     const source = TestPuzzleSource();
     for (var day = 1; day <= 28; day++) {
       final seed = dailySeedFromDate(DateTime(2026, 2, day));
-      expect(validatePuzzle(source.generate(seed: seed, language: 'is', difficulty: 2)), isNull);
-      expect(validatePuzzle(source.generate(seed: seed, language: 'en', difficulty: 2)), isNull);
+      expect(validatePuzzle(source.generate(seed: seed, language: 'is', difficulty: 'medium')), isNull);
+      expect(validatePuzzle(source.generate(seed: seed, language: 'en', difficulty: 'medium')), isNull);
     }
   });
 
   test('export and import keep daily best times and an open run', () {
     const source = TestPuzzleSource();
-    final puzzle = source.generate(seed: 20261227, language: 'is', difficulty: 2);
+    final puzzle = source.generate(seed: 20261227, language: 'is', difficulty: 'medium');
     final run = DailyRun.start(dateKey: '20261227', puzzle: puzzle, difficulty: 2);
     final profile = Profile.fresh()..tutorialDone = true;
     profile.markDaily('20261226', 3);
@@ -171,7 +171,7 @@ void main() {
 
   test('finishing a daily run records streak, best time and save data', () async {
     final store = _DailyMemoryStore();
-    final app = AppState(store);
+    final app = AppState(store, puzzleSource: const TestPuzzleSource());
     app.profile = store.profile;
     final run = await app.startDailyRun(DateTime.now());
     var guard = 0;

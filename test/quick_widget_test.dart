@@ -28,7 +28,7 @@ void main() {
     app.profile = store.profile;
     app.ready = true;
     final match = startQuickMatch(
-      source: app.puzzles,
+      source: app.puzzles!,
       id: 'widget-quick',
       seed: 4242,
       language: 'is',

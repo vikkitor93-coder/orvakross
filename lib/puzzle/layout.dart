@@ -24,7 +24,7 @@ extension PuzzleLayoutInfo on PuzzleLayout {
 
   int get cols => switch (this) {
         PuzzleLayout.wordSquare => 8,
-        PuzzleLayout.small7 => 7,
+        PuzzleLayout.small7 => 8,
         PuzzleLayout.medium9 => 9,
         PuzzleLayout.tall => 10,
         PuzzleLayout.large12 => 12,
@@ -33,7 +33,7 @@ extension PuzzleLayoutInfo on PuzzleLayout {
 
   int get rows => switch (this) {
         PuzzleLayout.wordSquare => 12,
-        PuzzleLayout.small7 => 7,
+        PuzzleLayout.small7 => 8,
         PuzzleLayout.medium9 => 9,
         PuzzleLayout.tall => 12,
         PuzzleLayout.large12 => 12,

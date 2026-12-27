@@ -153,27 +153,72 @@ class _ShellScreenState extends State<ShellScreen> {
     );
   }
 
-  Future<OpponentStrength?> _pickStrength() {
+  Future<(OpponentStrength, String)?> _pickQuickOptions() async {
     final s = app.s;
-    return showDialog<OpponentStrength>(
+    var difficulty = OpponentStrength.medium;
+    var layout = 'random';
+    final layouts = <String, String>{
+      'random': s('random'),
+      'wordSquare': s('layoutWordSquare'),
+      'small7': s('layoutSmall7'),
+      'medium9': s('layoutMedium9'),
+      'tall': s('layoutTall'),
+      'large12': s('layoutLarge12'),
+      'silhouette': s('layoutSilhouette'),
+    };
+    return showDialog<(OpponentStrength, String)>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(s('chooseStrength')),
-        children: [
-          for (final strength in OpponentStrength.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, strength),
-              child: Text(s(strength.name)),
-            ),
-        ],
-      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialog) {
+            return AlertDialog(
+              title: Text(s('chooseDifficulty')),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final strength in OpponentStrength.values)
+                      ListTile(
+                        key: ValueKey('difficulty-${strength.name}'),
+                        title: Text(s(strength.name)),
+                        selected: difficulty == strength,
+                        onTap: () => setDialog(() => difficulty = strength),
+                      ),
+                    const SizedBox(height: 8),
+                    Text(s('chooseLayout')),
+                    for (final entry in layouts.entries)
+                      ListTile(
+                        key: ValueKey('layout-${entry.key}'),
+                        title: Text(entry.value),
+                        selected: layout == entry.key,
+                        onTap: () => setDialog(() => layout = entry.key),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(s('cancel')),
+                ),
+                FilledButton(
+                  key: const ValueKey('start-quick'),
+                  onPressed: () => Navigator.pop(context, (difficulty, layout)),
+                  child: Text(s('play')),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
   Future<void> _playQuick() async {
-    final strength = await _pickStrength();
-    if (strength == null) return;
-    final match = await app.startQuick(strength);
+    final choice = await _pickQuickOptions();
+    if (choice == null) return;
+    final match = await app.startQuick(choice.$1, layout: choice.$2);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => GameScreen(app: app, match: match),
@@ -318,7 +363,14 @@ class CampaignScreen extends StatelessWidget {
                         onPressed: !app.profile.levelOpen(pack, level)
                             ? null
                             : () async {
-                                final match = await app.startCampaign(pack, level, OpponentStrength.medium);
+                                final match = await app.startCampaign(
+                                  pack,
+                                  level,
+                                  OpponentStrength.values.firstWhere(
+                                    (s) => s.name == packSpec(pack).difficulty,
+                                    orElse: () => OpponentStrength.medium,
+                                  ),
+                                );
                                 if (!context.mounted) return;
                                 await Navigator.of(context).push(MaterialPageRoute(
                                   builder: (_) => GameScreen(app: app, match: match),

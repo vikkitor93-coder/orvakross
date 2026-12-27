@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orvakross/core/game_config.dart';
 import 'package:orvakross/puzzle/campaign.dart';
 import 'package:orvakross/puzzle/clue_filter.dart';
-import 'package:orvakross/puzzle/generator.dart';
 import 'package:orvakross/puzzle/puzzle.dart';
 import 'package:orvakross/puzzle/word_bank.dart';
 import 'package:orvakross/save/backup.dart';
@@ -90,13 +89,16 @@ void main() {
     final earlyMax = early.words
         .map((w) => icelandic.lookup(w.answer)!.difficulty)
         .reduce((a, b) => a > b ? a : b);
-    expect(earlyMax, lessThanOrEqualTo(3));
+    expect(early.difficulty, 'easy');
+    expect(earlyMax, lessThanOrEqualTo(4));
     final mid = generateCampaign(icelandic, 5, 1);
     final midMax = mid.words
         .map((w) => icelandic.lookup(w.answer)!.difficulty)
         .reduce((a, b) => a > b ? a : b);
+    expect(mid.difficulty, 'hard');
     expect(midMax, lessThanOrEqualTo(4));
-    expect(late.words.first.answer.length, greaterThan(early.words.first.answer.length));
+    expect(late.difficulty, 'expert');
+    expect(late.cols * late.rows, greaterThan(early.cols * early.rows));
   });
 
   test('function words and QUALITY vague clues stay out of the banks', () {

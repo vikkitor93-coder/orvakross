@@ -162,7 +162,7 @@ class _DevHostState extends State<DevHost> {
           Positioned.fill(child: body),
           if (_active && _overlayReady)
             Positioned(
-              right: 8,
+              left: 8,
               top: 48,
               child: ExcludeFocus(
                 child: Row(

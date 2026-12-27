@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import '../core/game_config.dart';
+import 'bank_puzzle_source.dart';
 import 'clue_filter.dart';
-import 'generator.dart';
+import 'difficulty.dart';
+import 'layout.dart';
 import 'puzzle.dart';
 import 'word_bank.dart';
 
@@ -43,8 +45,18 @@ List<CampaignLevel> campaignCatalog(String language) {
   return levels;
 }
 
+Puzzle generateCampaign(WordBank bank, int pack, int level) =>
+    generateCampaignLevel(bank, pack, level);
+
 Puzzle generateCampaignLevel(WordBank bank, int pack, int level) {
-  return generateCampaign(bank, pack, level);
+  final spec = packSpec(pack);
+  return generateLaidOut(
+    bank: bank,
+    seed: GameConfig.campaignSeed(pack, level),
+    layout: parseLayout(spec.layout),
+    difficulty: parseDifficulty(spec.difficulty),
+    id: 'campaign-$pack-$level',
+  );
 }
 
 /// Loads the shipped campaign boards for one language.
@@ -106,8 +118,8 @@ String? campaignLevelProblem(Puzzle puzzle, WordBank bank) {
     final owners = puzzle.words.where(
       (w) => w.cells.any((c) => c[0] == pos[0] && c[1] == pos[1]),
     );
-    if (owners.length != 2) {
-      return 'letter ${pos[0]},${pos[1]} does not cross';
+    if (owners.isEmpty) {
+      return 'letter ${pos[0]},${pos[1]} belongs to no word';
     }
     for (final word in owners) {
       final index =

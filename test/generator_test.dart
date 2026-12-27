@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orvakross/puzzle/campaign.dart';
 import 'package:orvakross/puzzle/generator.dart';
 import 'package:orvakross/puzzle/puzzle.dart';
 import 'package:orvakross/puzzle/word_bank.dart';
@@ -30,7 +31,7 @@ void main() {
         final owners = puzzle.words.where(
           (w) => w.cells.any((c) => c[0] == pos[0] && c[1] == pos[1]),
         );
-        expect(owners.length, 2, reason: 'letter ${pos[0]},${pos[1]} should cross');
+        expect(owners, isNotEmpty, reason: 'letter ${pos[0]},${pos[1]} should belong to a word');
         for (final word in owners) {
           final index = word.cells.indexWhere((c) => c[0] == pos[0] && c[1] == pos[1]);
           expect(word.answer[index], letter);
@@ -45,6 +46,7 @@ void main() {
     expect(validatePuzzle(early), isNull);
     expect(validatePuzzle(late), isNull);
     expect(late.cols * late.rows, greaterThan(early.cols * early.rows));
-    expect(late.words.first.answer.length, greaterThan(early.words.first.answer.length));
+    expect(late.difficulty, 'expert');
+    expect(early.difficulty, 'easy');
   });
 }
