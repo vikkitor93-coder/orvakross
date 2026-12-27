@@ -1,0 +1,16 @@
+Wiktionary clue notice
+
+Some crossword clues in this app were shortened from definitions published on
+Wiktionary:
+
+- Icelandic Wiktionary, https://is.wiktionary.org
+- English Wiktionary, https://en.wiktionary.org
+
+Wiktionary content is available under the Creative Commons
+Attribution-ShareAlike 4.0 International license and the GNU Free Documentation
+License.
+
+Changes made here: definitions were shortened into brief crossword clues, and
+wiki markup was removed.
+
+License text: https://creativecommons.org/licenses/by-sa/4.0/
