@@ -6,9 +6,12 @@ import '../core/game_config.dart';
 import '../game/match.dart';
 import '../game/scoring.dart';
 import '../puzzle/puzzle.dart';
+import '../quick/ai_turn.dart';
+import '../quick/quick_match.dart';
 import '../theme/app_theme.dart';
 import 'fullscreen.dart';
 import 'picture_clue.dart';
+import 'share_code_panel.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -83,7 +86,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   Future<void> _runComputer() async {
     if (_busy || match.finished || match.playerTurn) return;
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await Future<void>.delayed(computerThinkDelay);
+    if (!mounted) return;
     playComputerTurn(match);
     await _persist();
     if (!mounted) return;
@@ -115,7 +119,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       _dragTileId = null;
       _dragGlobal = null;
     });
-    if (tileId == null || !match.playerTurn || match.finished) return;
+    if (tileId == null || !match.playerTurn || match.finished || _busy) return;
 
     final rackBox = _rackKey.currentContext?.findRenderObject() as RenderBox?;
     if (rackBox != null) {
@@ -199,12 +203,20 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             Column(
               children: [
                 _topBar(s, c),
+                MatchShareBar(app: widget.app, match: match),
                 Expanded(child: _board(c)),
                 SizedBox(
                   height: 22,
-                  child: _toast == null
-                      ? null
-                      : Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
+                  child: _busy
+                      ? Text(
+                          s('opponentThinking'),
+                          key: const ValueKey('opponent-thinking'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: c.muted),
+                        )
+                      : _toast == null
+                          ? null
+                          : Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
                 ),
                 _rack(c),
                 _actions(s, c),
@@ -442,7 +454,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     return GestureDetector(
       key: ValueKey('tile-${tile.id}'),
       onPanStart: (d) {
-        if (!match.playerTurn || match.finished) return;
+        if (!match.playerTurn || match.finished || _busy) return;
         setState(() {
           _dragTileId = tile.id;
           _dragGlobal = d.globalPosition;
@@ -543,7 +555,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: match.playerTurn && !match.finished && match.pending.isEmpty
+              onPressed: match.playerTurn && !match.finished && !_busy && match.pending.isEmpty
                   ? _openSwap
                   : null,
               child: Text(s('swap')),
@@ -553,7 +565,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: c.primary),
-              onPressed: !match.playerTurn || match.finished
+              onPressed: !match.playerTurn || match.finished || _busy
                   ? null
                   : () async {
                       if (canSubmit) {
@@ -570,7 +582,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton(
-              onPressed: match.playerTurn && !match.finished
+              onPressed: match.playerTurn && !match.finished && !_busy
                   ? () {
                       if (match.hintsLeft <= 0) {
                         _show(s('noHints'));
@@ -688,6 +700,14 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
               Text(title, style: TextStyle(color: c.ink, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text('${match.playerScore} – ${match.opponentScore}', style: TextStyle(color: c.ink)),
+              if (match.mode == MatchMode.quick) ...[
+                const SizedBox(height: 8),
+                Text(codeForMatch(match).encode(), style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
+                TextButton(
+                  onPressed: () => copyAndShareCode(codeForMatch(match).encode()),
+                  child: Text(s('shareCode')),
+                ),
+              ],
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),

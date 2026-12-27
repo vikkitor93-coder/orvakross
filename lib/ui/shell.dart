@@ -9,6 +9,7 @@ import '../core/error_log.dart';
 import '../core/game_config.dart';
 import '../game/match.dart';
 import '../puzzle/generator.dart';
+import '../quick/share_code.dart';
 import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
@@ -18,6 +19,7 @@ import 'daily_screen.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
 import 'guide_screen.dart';
+import 'share_code_panel.dart';
 import 'tutorial_screen.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -59,6 +61,7 @@ class _ShellScreenState extends State<ShellScreen> {
             onCampaign: _openCampaign,
             onDaily: () => setState(() => tab = 'daily'),
             onGuide: () => openGuide(context, app),
+            onEnterCode: _openEnterCode,
           ),
     };
     return Scaffold(
@@ -116,6 +119,13 @@ class _ShellScreenState extends State<ShellScreen> {
     setState(() {});
   }
 
+  Future<void> _openEnterCode() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => EnterCodeScreen(app: app),
+    ));
+    setState(() {});
+  }
+
   Future<void> _openCampaign() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => CampaignScreen(app: app),
@@ -148,6 +158,7 @@ class HomeTab extends StatelessWidget {
     required this.onCampaign,
     required this.onDaily,
     required this.onGuide,
+    required this.onEnterCode,
   });
 
   final AppState app;
@@ -155,6 +166,7 @@ class HomeTab extends StatelessWidget {
   final VoidCallback onCampaign;
   final VoidCallback onDaily;
   final VoidCallback onGuide;
+  final VoidCallback onEnterCode;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +207,8 @@ class HomeTab extends StatelessWidget {
             onPressed: onGuide,
             child: Text(s('guide')),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onEnterCode, child: Text(s('enterCode'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: null, child: Text(s('onlineSoon'))),
           const Spacer(),
@@ -512,6 +526,13 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _openCode() async {
+    final shared = ShareCode.tryParse(_code.text);
+    if (shared != null) {
+      final match = await widget.app.startSharedQuick(shared);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(app: widget.app, match: match)));
+      return;
+    }
     final raw = _code.text.trim().toUpperCase();
     final parts = raw.split('-');
     try {
@@ -592,6 +613,18 @@ class DevScreen extends StatelessWidget {
               if (!context.mounted) return;
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => DailyPlayScreen(app: app, run: run),
+              ));
+            },
+          ),
+          ListTile(
+            title: const Text('Open a known share-code puzzle'),
+            onTap: () async {
+              app.profile.devMode = true;
+              final code = ShareCode(seed: 4242, language: 'is', difficulty: 'medium');
+              final match = await app.startSharedQuick(code);
+              if (!context.mounted) return;
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => GameScreen(app: app, match: match, revealSolution: true),
               ));
             },
           ),
