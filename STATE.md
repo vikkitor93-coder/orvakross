@@ -43,6 +43,7 @@ The live profile is stored on the device under the key `orvakross.profile.v1`. E
 - `games` holds match objects, including the full puzzle, racks, locked cells, pending tiles, scores, seed, and strength.
 - Each rack tile stores `slot`, the fixed rack position from 0 to 4. Older saves without `slot` get positions from their list order.
 - `devMode` is ignored in release builds.
+- Developer notes, captures and the error log are stored beside the save, not inside `save.json`. A debug export may add them under `dev/` in the zip.
 
 ## Version 0
 

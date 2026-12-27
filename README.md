@@ -12,7 +12,7 @@ This repository is the foundation: one Flutter codebase for Android, Linux, Wind
 - Home, daily calendar, and Me screens, with two themes.
 - Drag tiles from the rack onto the board. Only the correct letter stays. A tile can be dragged back before the turn is submitted.
 - Backup export and import on Me, under Afrit og kóðar. The zip stays on the device.
-- Developer tools exist only in non-release builds. They are off until the version line on the About page is tapped seven times.
+- Developer tools exist only in non-release builds. They are off until the version line in Settings, or on the About page, is tapped seven times. From there the owner can open test scenes, mark a spot with a note, capture the screen, read the error log, and run self-tests. Those files stay on the device.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ flutter run -d chrome
 flutter test
 ```
 
-The tests cover generator determinism and crossing letters, every shipped campaign level, tile rules, scoring, the computer opponent, dragging a tile to a cell and back, backup export and import, migration from save version 0, and the `HANDOFF.md` text.
+The tests cover generator determinism and crossing letters, every shipped campaign level, tile rules, scoring, the computer opponent, dragging a tile to a cell and back, backup export and import, migration from save version 0, the `HANDOFF.md` text, and the hidden developer tools.
 
 ## Android release signing
 

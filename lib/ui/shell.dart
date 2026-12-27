@@ -1,12 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
-import '../core/error_log.dart';
 import '../core/game_config.dart';
+import '../dev/dev_export.dart';
+import '../dev/dev_gate.dart';
+import '../dev/dev_host.dart';
+import '../dev/dev_session.dart';
 import '../game/match.dart';
 import '../puzzle/generator.dart';
 import '../quick/share_code.dart';
@@ -33,7 +36,7 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   late String tab;
-  int _versionTaps = 0;
+  final DevUnlock _unlock = DevUnlock();
 
   AppState get app => widget.app;
 
@@ -41,9 +44,76 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     tab = app.profile.startScreen;
+    DevSession.showScreen(tab);
+    DevSession.tabRequest.addListener(_onTabRequest);
+    DevSession.openRoute = _openDevRoute;
+    DevSession.openTutorial = _openTutorial;
     if (!app.profile.tutorialDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTutorial());
     }
+  }
+
+  @override
+  void dispose() {
+    DevSession.tabRequest.removeListener(_onTabRequest);
+    if (DevSession.openRoute == _openDevRoute) DevSession.openRoute = null;
+    if (DevSession.openTutorial == _openTutorial) DevSession.openTutorial = null;
+    super.dispose();
+  }
+
+  void _onTabRequest() {
+    final next = DevSession.tabRequest.value;
+    if (next == null) return;
+    DevSession.tabRequest.value = null;
+    if (!mounted) return;
+    setState(() => tab = next);
+    DevSession.showScreen(next);
+  }
+
+  Future<void> _openDevRoute(String route) async {
+    if (!mounted) return;
+    switch (route) {
+      case 'settings':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => SettingsScreen(app: app, onVersionTap: _onVersionTap)),
+        );
+      case 'backup':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => BackupScreen(app: app)),
+        );
+      case 'campaign':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => CampaignScreen(app: app)),
+        );
+      case 'awards':
+        _page(context, app.s('awards'), _plainOrEmpty(app.profile.awards, app.s('emptyAwards')));
+      case 'achievements':
+        _page(
+          context,
+          app.s('achievements'),
+          _plainOrEmpty(app.profile.achievements, app.s('emptyAchievements')),
+        );
+      case 'guide':
+        await openGuide(context, app);
+      case 'about':
+        _page(context, app.s('about'), Padding(padding: const EdgeInsets.all(16), child: Text(app.s('aboutBody'))));
+    }
+  }
+
+  Widget _plainOrEmpty(List<String> items, String empty) {
+    if (items.isEmpty) {
+      return Padding(padding: const EdgeInsets.all(16), child: Text(empty));
+    }
+    return ListView(children: [for (final item in items) ListTile(title: Text(item))]);
+  }
+
+  void _page(BuildContext context, String title, Widget body) {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body),
+    ));
   }
 
   GameColors get colors => colorsFor(app.profile.theme);
@@ -72,6 +142,7 @@ class _ShellScreenState extends State<ShellScreen> {
         selectedIndex: tab == 'daily' ? 1 : tab == 'me' ? 2 : 0,
         onDestinationSelected: (i) => setState(() {
           tab = i == 1 ? 'daily' : i == 2 ? 'me' : 'home';
+          DevSession.showScreen(tab);
         }),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.home_outlined), label: s('home')),
@@ -139,13 +210,9 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   void _onVersionTap() {
-    if (kReleaseMode) return;
-    _versionTaps++;
-    if (_versionTaps >= 7) {
-      _versionTaps = 0;
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => DevScreen(app: app),
-      ));
+    if (!devToolsAvailable) return;
+    if (_unlock.tap()) {
+      openDevScreen(context, app);
     }
   }
 }
@@ -291,7 +358,7 @@ class MeTab extends StatelessWidget {
         const SizedBox(height: 8),
         row(s('awards'), () => _page(context, s('awards'), _listOrEmpty(app.profile.awards, s('emptyAwards'), c))),
         row(s('achievements'), () => _page(context, s('achievements'), _listOrEmpty(app.profile.achievements, s('emptyAchievements'), c))),
-        row(s('settings'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(app: app)))),
+        row(s('settings'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(app: app, onVersionTap: onVersionTap)))),
         row(s('dictionaries'), () {}, value: s('dictValue')),
         row(s('backup'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupScreen(app: app)))),
         row(s('guide'), () => openGuide(context, app)),
@@ -341,8 +408,9 @@ class MeTab extends StatelessWidget {
 }
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.app});
+  const SettingsScreen({super.key, required this.app, this.onVersionTap});
   final AppState app;
+  final VoidCallback? onVersionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -412,6 +480,14 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Text(s('soundNote')),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: GestureDetector(
+              key: const ValueKey('settings-version'),
+              onTap: onVersionTap,
+              child: Text('${s('version')} ${GameConfig.appVersion} (${GameConfig.buildNumber})'),
+            ),
+          ),
         ],
       ),
     );
@@ -458,10 +534,13 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Uint8List _zip() => BackupCodec().encode(widget.app.profile);
+  Future<Uint8List> _zip() async {
+    final extras = await DevExport().extras();
+    return BackupCodec().encode(widget.app.profile, extras: extras);
+  }
 
   Future<void> _exportSave() async {
-    final bytes = _zip();
+    final bytes = await _zip();
     await FilePicker.saveFile(
       fileName: 'orvakross-backup.zip',
       bytes: bytes,
@@ -472,7 +551,7 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _exportShare() async {
-    final bytes = _zip();
+    final bytes = await _zip();
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -521,6 +600,7 @@ class _BackupScreenState extends State<BackupScreen> {
     );
     if (ok == true) {
       await widget.app.replaceProfile(preview.profile);
+      await DevExport().importFromZip(bytes);
       setState(() => _message = s('saved'));
     }
   }
@@ -584,85 +664,3 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 }
 
-class DevScreen extends StatelessWidget {
-  const DevScreen({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = app.s;
-    return Scaffold(
-      appBar: AppBar(title: Text(s('devTitle'))),
-      body: ListView(
-        children: [
-          SwitchListTile(
-            title: Text(s('devTitle')),
-            value: app.profile.devMode,
-            onChanged: kReleaseMode
-                ? null
-                : (v) {
-                    app.profile.devMode = v;
-                    app.persist();
-                  },
-          ),
-          ListTile(
-            title: const Text('Open today\'s daily puzzle'),
-            onTap: () async {
-              app.profile.devMode = true;
-              final run = await app.startDailyRun(DateTime.now());
-              if (!context.mounted) return;
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => DailyPlayScreen(app: app, run: run),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Open a known share-code puzzle'),
-            onTap: () async {
-              app.profile.devMode = true;
-              final code = ShareCode(seed: 4242, language: 'is', difficulty: 'medium');
-              final match = await app.startSharedQuick(code);
-              if (!context.mounted) return;
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => GameScreen(app: app, match: match, revealSolution: true),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Reveal solution in a fresh quick match'),
-            onTap: () async {
-              app.profile.devMode = true;
-              final match = await app.startQuick(OpponentStrength.easy);
-              if (!context.mounted) return;
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => GameScreen(app: app, match: match, revealSolution: true),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Error log'),
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Error log')),
-                  body: ListView(
-                    children: [
-                      for (final entry in appErrorLog.entries)
-                        ListTile(title: Text(entry.message), subtitle: Text(entry.time.toIso8601String())),
-                    ],
-                  ),
-                ),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Copy current save'),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: app.profile.encode()));
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}

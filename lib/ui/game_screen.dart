@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../core/game_config.dart';
+import '../dev/dev_session.dart';
 import '../game/match.dart';
 import '../game/scoring.dart';
 import '../puzzle/puzzle.dart';
@@ -19,11 +20,15 @@ class GameScreen extends StatefulWidget {
     required this.app,
     required this.match,
     this.revealSolution = false,
+    this.sandbox = false,
   });
 
   final AppState app;
   final MatchState match;
   final bool revealSolution;
+
+  /// Test scenes skip writing the live save.
+  final bool sandbox;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -63,6 +68,12 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           });
         }
       });
+    DevSession.showScreen(
+      'game',
+      seed: match.seed,
+      matchId: match.id,
+      matchJson: match.toJson(),
+    );
     if (!match.playerTurn && !match.finished) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _runComputer());
     }
@@ -74,7 +85,16 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  Future<void> _persist() => widget.app.saveMatch(match);
+  Future<void> _persist() {
+    DevSession.showScreen(
+      'game',
+      seed: match.seed,
+      matchId: match.id,
+      matchJson: match.toJson(),
+    );
+    if (widget.sandbox) return Future.value();
+    return widget.app.saveMatch(match);
+  }
 
   void _show(String text) {
     setState(() => _toast = text);
