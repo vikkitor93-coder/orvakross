@@ -8,13 +8,18 @@ import 'game/match.dart';
 import 'game/opponent.dart';
 import 'puzzle/generator.dart';
 import 'puzzle/word_bank.dart';
+import 'quick/puzzle_source.dart';
+import 'quick/quick_match.dart';
+import 'quick/share_code.dart';
 import 'save/profile.dart';
 import 'theme/app_theme.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.store);
+  AppState(this.store, {PuzzleSource? puzzles})
+      : puzzles = puzzles ?? defaultPuzzleSource;
 
   final ProfileStore store;
+  final PuzzleSource puzzles;
   Profile profile = Profile.fresh();
   WordBank? icelandic;
   WordBank? english;
@@ -67,15 +72,24 @@ class AppState extends ChangeNotifier {
       profile.matchCounter,
       strength.indexValue,
     );
-    final puzzle = generateQuick(bankFor(profile.puzzleLanguage), seed);
-    final match = MatchState.start(
+    final match = startQuickMatch(
+      source: puzzles,
       id: 'quick-${profile.matchCounter}',
-      mode: MatchMode.quick,
       seed: seed,
-      puzzle: puzzle,
+      language: profile.puzzleLanguage,
       strength: strength,
     );
     profile.games.removeWhere((g) => g.mode == MatchMode.quick && g.finished);
+    profile.games.add(match);
+    profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
+    profile.stats['quickMatches'] = (profile.stats['quickMatches'] ?? 0) + 1;
+    await persist();
+    return match;
+  }
+
+  Future<MatchState> startSharedQuick(ShareCode code) async {
+    final match = startMatchFromShareCode(source: puzzles, code: code);
+    profile.games.removeWhere((g) => g.id == match.id);
     profile.games.add(match);
     profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
     profile.stats['quickMatches'] = (profile.stats['quickMatches'] ?? 0) + 1;

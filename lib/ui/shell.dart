@@ -9,11 +9,13 @@ import '../core/error_log.dart';
 import '../core/game_config.dart';
 import '../game/match.dart';
 import '../puzzle/generator.dart';
+import '../quick/share_code.dart';
 import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
+import 'share_code_panel.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key, required this.app});
@@ -48,7 +50,13 @@ class _ShellScreenState extends State<ShellScreen> {
     final body = switch (tab) {
       'daily' => DailyTab(app: app, onPlay: _playDaily),
       'me' => MeTab(app: app, onVersionTap: _onVersionTap),
-      _ => HomeTab(app: app, onQuick: _playQuick, onCampaign: _openCampaign, onDaily: () => setState(() => tab = 'daily')),
+      _ => HomeTab(
+          app: app,
+          onQuick: _playQuick,
+          onCampaign: _openCampaign,
+          onDaily: () => setState(() => tab = 'daily'),
+          onEnterCode: _openEnterCode,
+        ),
     };
     return Scaffold(
       backgroundColor: c.background,
@@ -103,6 +111,13 @@ class _ShellScreenState extends State<ShellScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => GameScreen(app: app, match: match),
+    ));
+    setState(() {});
+  }
+
+  Future<void> _openEnterCode() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => EnterCodeScreen(app: app),
     ));
     setState(() {});
   }
@@ -171,12 +186,14 @@ class HomeTab extends StatelessWidget {
     required this.onQuick,
     required this.onCampaign,
     required this.onDaily,
+    required this.onEnterCode,
   });
 
   final AppState app;
   final VoidCallback onQuick;
   final VoidCallback onCampaign;
   final VoidCallback onDaily;
+  final VoidCallback onEnterCode;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +228,8 @@ class HomeTab extends StatelessWidget {
           FilledButton(onPressed: onCampaign, child: Text(s('campaign'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: onDaily, child: Text(s('dailyPuzzle'))),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onEnterCode, child: Text(s('enterCode'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: null, child: Text(s('onlineSoon'))),
           const Spacer(),
@@ -621,6 +640,13 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _openCode() async {
+    final shared = ShareCode.tryParse(_code.text);
+    if (shared != null) {
+      final match = await widget.app.startSharedQuick(shared);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(app: widget.app, match: match)));
+      return;
+    }
     final raw = _code.text.trim().toUpperCase();
     final parts = raw.split('-');
     try {
@@ -688,6 +714,18 @@ class DevScreen extends StatelessWidget {
                     app.profile.devMode = v;
                     app.persist();
                   },
+          ),
+          ListTile(
+            title: const Text('Open a known share-code puzzle'),
+            onTap: () async {
+              app.profile.devMode = true;
+              final code = ShareCode(seed: 4242, language: 'is', difficulty: 'medium');
+              final match = await app.startSharedQuick(code);
+              if (!context.mounted) return;
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => GameScreen(app: app, match: match, revealSolution: true),
+              ));
+            },
           ),
           ListTile(
             title: const Text('Reveal solution in a fresh quick match'),

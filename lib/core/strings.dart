@@ -128,6 +128,13 @@ const Map<String, String> _is = {
   'yourTurn': 'Þinn leikur',
   'loading': 'Hleður',
   'fullscreen': 'Allur skjárinn',
+  // --- quick match and share codes ---
+  'copyCode': 'Afrita kóða',
+  'opponentThinking': 'Tölvan hugsar',
+  'shareCodeHelp':
+      'Kóðinn geymir fræ, tungumál og styrk. Sami kóði gefur sömu þraut á öðrum síma. Ekkert fer á netið.',
+  'pasteCode': 'Límdu inn kóða',
+  // --- end quick match and share codes ---
 };
 
 const Map<String, String> _en = {
@@ -243,4 +250,11 @@ const Map<String, String> _en = {
   'yourTurn': 'Your turn',
   'loading': 'Loading',
   'fullscreen': 'Fullscreen',
+  // --- quick match and share codes ---
+  'copyCode': 'Copy code',
+  'opponentThinking': 'The computer is thinking',
+  'shareCodeHelp':
+      'The code stores the seed, language and strength. The same code rebuilds the same puzzle on another phone. Nothing is sent online.',
+  'pasteCode': 'Paste a code',
+  // --- end quick match and share codes ---
 };
