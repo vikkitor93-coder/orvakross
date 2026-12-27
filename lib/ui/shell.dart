@@ -14,6 +14,8 @@ import '../save/profile.dart';
 import '../theme/app_theme.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
+import 'guide_screen.dart';
+import 'tutorial_screen.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key, required this.app});
@@ -48,7 +50,13 @@ class _ShellScreenState extends State<ShellScreen> {
     final body = switch (tab) {
       'daily' => DailyTab(app: app, onPlay: _playDaily),
       'me' => MeTab(app: app, onVersionTap: _onVersionTap),
-      _ => HomeTab(app: app, onQuick: _playQuick, onCampaign: _openCampaign, onDaily: () => setState(() => tab = 'daily')),
+      _ => HomeTab(
+            app: app,
+            onQuick: _playQuick,
+            onCampaign: _openCampaign,
+            onDaily: () => setState(() => tab = 'daily'),
+            onGuide: () => openGuide(context, app),
+          ),
     };
     return Scaffold(
       backgroundColor: c.background,
@@ -115,41 +123,8 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _openTutorial() async {
-    final s = app.s;
-    final steps = [s('tut1'), s('tut2'), s('tut3')];
-    var i = 0;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialog) {
-            return AlertDialog(
-              title: Text(s('tutorial')),
-              content: Text(steps[i]),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(s('skip')),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (i >= steps.length - 1) {
-                      Navigator.pop(context);
-                    } else {
-                      setDialog(() => i++);
-                    }
-                  },
-                  child: Text(i >= steps.length - 1 ? s('done') : s('next')),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    app.profile.tutorialDone = true;
-    await app.persist();
+    if (!mounted) return;
+    await openTutorial(context, app);
   }
 
   void _onVersionTap() {
@@ -171,12 +146,14 @@ class HomeTab extends StatelessWidget {
     required this.onQuick,
     required this.onCampaign,
     required this.onDaily,
+    required this.onGuide,
   });
 
   final AppState app;
   final VoidCallback onQuick;
   final VoidCallback onCampaign;
   final VoidCallback onDaily;
+  final VoidCallback onGuide;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +188,12 @@ class HomeTab extends StatelessWidget {
           FilledButton(onPressed: onCampaign, child: Text(s('campaign'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: onDaily, child: Text(s('dailyPuzzle'))),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('home-guide'),
+            onPressed: onGuide,
+            child: Text(s('guide')),
+          ),
           const SizedBox(height: 8),
           FilledButton(onPressed: null, child: Text(s('onlineSoon'))),
           const Spacer(),
@@ -403,7 +386,7 @@ class MeTab extends StatelessWidget {
         row(s('settings'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(app: app)))),
         row(s('dictionaries'), () {}, value: s('dictValue')),
         row(s('backup'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupScreen(app: app)))),
-        row(s('guide'), () => _page(context, s('guide'), Padding(padding: const EdgeInsets.all(16), child: Text(s('guideBody'))))),
+        row(s('guide'), () => openGuide(context, app)),
         row(s('about'), () => _page(
               context,
               s('about'),
@@ -458,6 +441,18 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(s('settings'))),
       body: ListView(
         children: [
+          ListTile(
+            key: const ValueKey('settings-guide'),
+            title: Text(s('guide')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openGuide(context, app),
+          ),
+          ListTile(
+            key: const ValueKey('settings-tutorial'),
+            title: Text(s('tutorial')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openTutorial(context, app),
+          ),
           ListTile(
             title: Text(s('theme')),
             subtitle: Text(app.profile.theme == AppThemeId.warm ? s('themeB') : s('themeA')),
