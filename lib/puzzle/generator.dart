@@ -219,6 +219,14 @@ class PuzzleGenerator {
       cells: cells,
       words: words,
       starters: starters,
+      layout: 'wordSquare',
+      difficulty: maxDifficulty <= 2
+          ? 'easy'
+          : maxDifficulty <= 3
+              ? 'medium'
+              : maxDifficulty <= 4
+                  ? 'hard'
+                  : 'expert',
     );
   }
 

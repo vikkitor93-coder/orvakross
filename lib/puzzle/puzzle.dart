@@ -1,6 +1,27 @@
 enum CellKind { letter, clue, block }
 
-enum ArrowDir { right, down }
+/// Straight arrows point at the first letter. Bent arrows turn after the
+/// first letter: [downRight] goes down then right, [rightDown] goes right then down.
+enum ArrowDir { right, down, downRight, rightDown }
+
+ArrowDir parseArrowDir(Object? raw) {
+  return switch (raw) {
+    'down' => ArrowDir.down,
+    'downRight' => ArrowDir.downRight,
+    'rightDown' => ArrowDir.rightDown,
+    _ => ArrowDir.right,
+  };
+}
+
+String arrowDirName(ArrowDir dir) => switch (dir) {
+      ArrowDir.right => 'right',
+      ArrowDir.down => 'down',
+      ArrowDir.downRight => 'downRight',
+      ArrowDir.rightDown => 'rightDown',
+    };
+
+bool arrowIsAcross(ArrowDir dir) =>
+    dir == ArrowDir.right || dir == ArrowDir.downRight;
 
 class ClueText {
   const ClueText({
@@ -14,13 +35,13 @@ class ClueText {
   final String? pictureId;
 
   Map<String, Object?> toJson() => {
-        'dir': dir == ArrowDir.right ? 'right' : 'down',
+        'dir': arrowDirName(dir),
         'text': text,
         if (pictureId != null) 'pictureId': pictureId,
       };
 
   static ClueText fromJson(Map<String, Object?> json) => ClueText(
-        dir: json['dir'] == 'down' ? ArrowDir.down : ArrowDir.right,
+        dir: parseArrowDir(json['dir']),
         text: json['text'] as String? ?? '',
         pictureId: json['pictureId'] as String?,
       );
@@ -86,7 +107,7 @@ class WordSlot {
   Map<String, Object?> toJson() => {
         'answer': answer,
         'clue': clue,
-        'dir': dir == ArrowDir.right ? 'right' : 'down',
+        'dir': arrowDirName(dir),
         'cells': cells,
         if (pictureId != null) 'pictureId': pictureId,
       };
@@ -94,7 +115,7 @@ class WordSlot {
   static WordSlot fromJson(Map<String, Object?> json) => WordSlot(
         answer: json['answer'] as String? ?? '',
         clue: json['clue'] as String? ?? '',
-        dir: json['dir'] == 'down' ? ArrowDir.down : ArrowDir.right,
+        dir: parseArrowDir(json['dir']),
         cells: ((json['cells'] as List?) ?? const [])
             .map((e) => (e as List).map((n) => n as int).toList())
             .toList(),
@@ -112,6 +133,8 @@ class Puzzle {
     required this.cells,
     required this.words,
     required this.starters,
+    this.layout = 'wordSquare',
+    this.difficulty = 'medium',
   });
 
   final String id;
@@ -119,6 +142,8 @@ class Puzzle {
   final String language;
   final int cols;
   final int rows;
+  final String layout;
+  final String difficulty;
 
   /// Row-major, length cols * rows.
   final List<PuzzleCell> cells;
@@ -151,6 +176,8 @@ class Puzzle {
         'cells': cells.map((c) => c.toJson()).toList(),
         'words': words.map((w) => w.toJson()).toList(),
         'starters': starters,
+        'layout': layout,
+        'difficulty': difficulty,
       };
 
   static Puzzle fromJson(Map<String, Object?> json) {
@@ -175,6 +202,8 @@ class Puzzle {
       starters: ((json['starters'] as List?) ?? const [])
           .map((e) => (e as List).map((n) => n as int).toList())
           .toList(),
+      layout: json['layout'] as String? ?? 'wordSquare',
+      difficulty: json['difficulty'] as String? ?? 'medium',
     );
   }
 }

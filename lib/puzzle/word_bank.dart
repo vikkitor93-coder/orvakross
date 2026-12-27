@@ -92,6 +92,13 @@ class WordBank {
           .toList(),
     );
   }
+
+  List<WordEntry> ofLengthRange(int minLength, int maxLength, int maxDifficulty) {
+    return [
+      for (var length = minLength; length <= maxLength; length++)
+        ...ofLength(length, maxDifficulty),
+    ];
+  }
 }
 
 Uint8List _maybeGunzip(Uint8List bytes) {
