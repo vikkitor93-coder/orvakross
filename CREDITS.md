@@ -18,6 +18,7 @@ The Flutter app code in this repository is the project source. Third-party packa
 | share_plus | BSD-3-Clause |
 | shared_preferences | BSD-3-Clause |
 | path_provider | BSD-3-Clause |
+| web | BSD-3-Clause |
 
 ## Font
 

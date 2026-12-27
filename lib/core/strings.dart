@@ -127,6 +127,7 @@ const Map<String, String> _is = {
   'opponentTurn': 'Tölvan á leik',
   'yourTurn': 'Þinn leikur',
   'loading': 'Hleður',
+  'fullscreen': 'Allur skjárinn',
 };
 
 const Map<String, String> _en = {
@@ -241,4 +242,5 @@ const Map<String, String> _en = {
   'opponentTurn': 'Computer turn',
   'yourTurn': 'Your turn',
   'loading': 'Loading',
+  'fullscreen': 'Fullscreen',
 };

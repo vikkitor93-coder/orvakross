@@ -7,6 +7,7 @@ import '../game/match.dart';
 import '../game/scoring.dart';
 import '../puzzle/puzzle.dart';
 import '../theme/app_theme.dart';
+import 'fullscreen.dart';
 import 'picture_clue.dart';
 
 class GameScreen extends StatefulWidget {
@@ -233,6 +234,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           const Spacer(),
           if (!kReleaseMode && widget.app.profile.devMode)
             Text('${s('seed')} ${match.seed}', style: TextStyle(color: c.muted, fontSize: 12)),
+          FullscreenButton(label: s('fullscreen'), color: c.ink),
         ],
       ),
     );

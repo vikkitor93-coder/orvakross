@@ -5,8 +5,8 @@ class GameConfig {
   GameConfig._();
 
   static const String appName = 'Örvakross';
-  static const String appVersion = '0.1.1';
-  static const int buildNumber = 2;
+  static const String appVersion = '0.1.2';
+  static const int buildNumber = 3;
 
   /// Save format written by this build. Older versions are migrated on import.
   static const int saveFormatVersion = 1;

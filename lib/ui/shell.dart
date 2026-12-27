@@ -12,6 +12,7 @@ import '../puzzle/generator.dart';
 import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
+import 'fullscreen.dart';
 import 'game_screen.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -187,6 +188,10 @@ class HomeTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: FullscreenButton(label: s('fullscreen'), color: c.ink),
+          ),
           Text(s('appName'), textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: c.ink)),
           const SizedBox(height: 8),
           Text(s('privacy'), textAlign: TextAlign.center, style: TextStyle(color: c.muted)),
@@ -486,6 +491,7 @@ class SettingsScreen extends StatelessWidget {
               app.persist();
             },
           ),
+          FullscreenSettingsTile(label: s('fullscreen')),
           ListTile(
             title: Text(s('resetSettings')),
             onTap: () async {
