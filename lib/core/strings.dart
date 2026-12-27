@@ -148,6 +148,40 @@ const Map<String, String> _is = {
   'dailyReplayHint': 'Ýttu á dag til að spila hann aftur.',
   'dailyInProgress': 'Í gangi',
   // --- end Daily puzzle ---
+  // --- Guide and tutorial (guide/tutorial work) ---
+  'guideHowTo': 'Hvernig á að spila',
+  'guideArrows': 'Örvar',
+  'guideTiles': 'Flísar',
+  'guideSubmit': 'Staðfesta',
+  'guideSwap': 'Skipta',
+  'guidePass': 'Pass',
+  'guideHint': 'Vísbending',
+  'guideScore': 'Stig',
+  'guideArrowsBody':
+      'Vísbendingin stendur í reit með ör. Ör til hægri vísar á orð í sömu línu. Ör niður vísar á orð í sama dálki. Stafirnir fara í auðu reitina sem örin bendir á.',
+  'guideTilesBody':
+      'Á bakkanum eru fimm flísar. Dragðu flís á auðan stafareit. Haltu fingrinum aðeins neðan við flísina, svo þú sjáir hana. Aðeins réttur stafur festist. Rangur stafur fer aftur á bakkann. Áður en þú staðfestir geturðu dregið lagða flís til baka.',
+  'guideSubmitBody':
+      'Þegar þú hefur lagt að minnsta kosti eina flís breytist Pass í haka. Ýttu á hakann til að staðfesta leikinn. Þá læsast stafirnir og þú færð stig.',
+  'guideSwapBody':
+      'Skipta er í boði þegar engar flísar bíða á borðinu. Ýttu á Skipta, veldu eina til fimm flísar og ýttu á Skipta og passa. Þú færð nýjar flísar og leikurinn fer til andstæðingsins.',
+  'guidePassBody':
+      'Pass sleppir leiknum. Þú leggur engar flísar og andstæðingurinn á næsta leik. Pass er aðeins í boði þegar engar flísar bíða á borðinu.',
+  'guideHintBody':
+      'Ýttu á Vísbending. Þá lýsast þeir reitir þar sem stafirnir á bakkanum geta farið. Þú byrjar með þrjár vísbendingar. Hver notkun eyðir einni.',
+  'guideScoreBody':
+      'Hver réttur stafur gefur eitt stig þegar þú staðfestir. Klárað orð gefur eitt stig fyrir hvern staf í orðinu. Ef þú leggur allar fimm flísarnar í einum leik færðu þrjú stig aukalega. Sá sem hefur fleiri stig þegar borðið er fullt vinnur.',
+  'tutArrows': 'Skoðaðu örvarnar. Ör til hægri er lárétt orð. Ör niður er lóðrétt orð.',
+  'tutDrag': 'Dragðu réttu flísina af bakkanum á auðan reit. Haltu fingrinum aðeins neðan við flísina.',
+  'tutSubmit': 'Flísin bíður á borðinu. Ýttu á hakann til að staðfesta.',
+  'tutHint': 'Ýttu á Vísbending. Þá sjást reitir þar sem stafirnir þínir geta farið.',
+  'tutSwap': 'Ýttu á Skipta, veldu flís og ýttu á Skipta og passa.',
+  'tutPass': 'Ýttu á Pass til að sleppa leik án þess að leggja flís.',
+  'tutScore':
+      'Hver stafur gefur 1 stig. Klárað orð gefur 1 stig á staf. Fimm flísar í einum leik gefa 3 stig aukalega.',
+  'tutNeedAction': 'Gerðu það sem stendur hér áður en þú heldur áfram.',
+  'score': 'Stig',
+  // --- End guide and tutorial ---
 };
 
 const Map<String, String> _en = {
@@ -283,4 +317,38 @@ const Map<String, String> _en = {
   'dailyReplayHint': 'Tap a day to play it again.',
   'dailyInProgress': 'Open',
   // --- end Daily puzzle ---
+  // --- Guide and tutorial (guide/tutorial work) ---
+  'guideHowTo': 'How to play',
+  'guideArrows': 'Arrows',
+  'guideTiles': 'Tiles',
+  'guideSubmit': 'Submit',
+  'guideSwap': 'Swap',
+  'guidePass': 'Pass',
+  'guideHint': 'Hint',
+  'guideScore': 'Scoring',
+  'guideArrowsBody':
+      'A clue sits in a cell with an arrow. An arrow to the right points to a word on that row. An arrow down points to a word in that column. The letters go in the empty cells the arrow points to.',
+  'guideTilesBody':
+      'You hold five tiles on the rack. Drag a tile onto an empty letter cell. Keep your finger a little below the tile so you can see it. Only the correct letter stays. A wrong letter returns to the rack. Before you submit, you can drag a placed tile back.',
+  'guideSubmitBody':
+      'After you place at least one tile, Pass becomes a check. Press the check to submit the turn. The letters lock and you score points.',
+  'guideSwapBody':
+      'Swap is available when no tiles are waiting on the board. Press Swap, pick one to five tiles, then press Swap and pass. You get new tiles and the opponent plays next.',
+  'guidePassBody':
+      'Pass skips the turn. You place no tiles and the opponent plays next. Pass is available only when no tiles are waiting on the board.',
+  'guideHintBody':
+      'Press Hint. The cells where your rack letters can go light up. You start with three hints. Each use spends one.',
+  'guideScoreBody':
+      'Each correct letter scores one point when you submit. A finished word scores one point for each letter in that word. If you place all five tiles in one turn, you get three extra points. The higher score wins when the board is full.',
+  'tutArrows': 'Look at the arrows. An arrow to the right is a word across. An arrow down is a word down.',
+  'tutDrag': 'Drag the right tile from the rack onto an empty cell. Keep your finger a little below the tile.',
+  'tutSubmit': 'The tile is waiting on the board. Press the check to submit.',
+  'tutHint': 'Press Hint. Cells where your letters can go will light up.',
+  'tutSwap': 'Press Swap, pick a tile, then press Swap and pass.',
+  'tutPass': 'Press Pass to skip the turn without placing a tile.',
+  'tutScore':
+      'Each letter scores 1 point. A finished word scores 1 point per letter. All five tiles in one turn score 3 extra points.',
+  'tutNeedAction': 'Do what this step asks before you continue.',
+  'score': 'Score',
+  // --- End guide and tutorial ---
 };
