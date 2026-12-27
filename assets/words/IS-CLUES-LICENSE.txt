@@ -1,0 +1,23 @@
+Icelandic clue database licence
+
+The Icelandic word and clue file assets/words/is.json.gz is a separate
+database from the Örvakross game code and artwork.
+
+It is licensed under Creative Commons Attribution-ShareAlike 4.0
+International (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The file contains shortened definitions from Íslensk nútímamálsorðabók,
+December 2023 release, published by The Árni Magnússon Institute for
+Icelandic Studies. Halldóra Jónsdóttir and Þórdís Úlfarsdóttir are the
+authors and editors.
+
+Share-alike: if you adapt or redistribute this clue database, you must
+offer the adapted database under CC BY-SA 4.0 (or a compatible licence),
+credit the sources, and say that definitions were shortened into clues.
+
+Changes made here: unused fields were removed; function words and vague
+clues were excluded; definitions were already shortened in the source
+dataset.
+
+Full licence text: assets/licenses/CC-BY-SA-4.0.txt

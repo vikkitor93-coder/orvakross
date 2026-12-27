@@ -46,7 +46,7 @@ class GameConfig {
       500000 + matchCounter * 10 + strengthIndex;
 }
 
-enum OpponentStrength { easy, medium, hard }
+enum OpponentStrength { easy, medium, hard, expert }
 
 extension OpponentStrengthLabel on OpponentStrength {
   int get indexValue => OpponentStrength.values.indexOf(this);
@@ -60,32 +60,35 @@ class PackSpec {
     required this.block,
     required this.maxDifficulty,
     required this.starterFraction,
+    required this.layout,
+    required this.difficulty,
   });
 
   final int pack;
   final int cols;
   final int rows;
 
-  /// Letter-run length used by the generator template. Later packs use longer words.
+  /// Letter-run length used by the word-square generator.
   final int block;
   final int maxDifficulty;
   final double starterFraction;
+  final String layout;
+  final String difficulty;
 }
 
-/// Campaign grows harder: larger grids, longer words, fewer starter letters.
-/// Grid sizes fit the generator templates: a clue border and a clue every
-/// `block + 1` rows and columns.
+/// Campaign grows harder: mixed layouts, higher word tiers, fewer starters.
+/// Packs 1-2 are easy, 3-4 medium, 5-7 hard, 8-10 expert.
 const List<PackSpec> campaignPacks = [
-  PackSpec(pack: 1, cols: 8, rows: 12, block: 3, maxDifficulty: 1, starterFraction: 0.28),
-  PackSpec(pack: 2, cols: 8, rows: 12, block: 3, maxDifficulty: 1, starterFraction: 0.24),
-  PackSpec(pack: 3, cols: 8, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.22),
-  PackSpec(pack: 4, cols: 8, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.20),
-  PackSpec(pack: 5, cols: 12, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.18),
-  PackSpec(pack: 6, cols: 12, rows: 12, block: 3, maxDifficulty: 2, starterFraction: 0.16),
-  PackSpec(pack: 7, cols: 11, rows: 11, block: 4, maxDifficulty: 2, starterFraction: 0.14),
-  PackSpec(pack: 8, cols: 11, rows: 11, block: 4, maxDifficulty: 2, starterFraction: 0.13),
-  PackSpec(pack: 9, cols: 11, rows: 16, block: 4, maxDifficulty: 3, starterFraction: 0.12),
-  PackSpec(pack: 10, cols: 11, rows: 16, block: 4, maxDifficulty: 3, starterFraction: 0.10),
+  PackSpec(pack: 1, cols: 8, rows: 8, block: 3, maxDifficulty: 4, starterFraction: 0.28, layout: 'small7', difficulty: 'easy'),
+  PackSpec(pack: 2, cols: 8, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.24, layout: 'wordSquare', difficulty: 'easy'),
+  PackSpec(pack: 3, cols: 9, rows: 9, block: 3, maxDifficulty: 4, starterFraction: 0.22, layout: 'medium9', difficulty: 'medium'),
+  PackSpec(pack: 4, cols: 9, rows: 9, block: 3, maxDifficulty: 4, starterFraction: 0.20, layout: 'silhouette', difficulty: 'medium'),
+  PackSpec(pack: 5, cols: 10, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.18, layout: 'tall', difficulty: 'hard'),
+  PackSpec(pack: 6, cols: 8, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.16, layout: 'wordSquare', difficulty: 'hard'),
+  PackSpec(pack: 7, cols: 12, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.14, layout: 'large12', difficulty: 'hard'),
+  PackSpec(pack: 8, cols: 10, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.13, layout: 'tall', difficulty: 'expert'),
+  PackSpec(pack: 9, cols: 11, rows: 11, block: 4, maxDifficulty: 5, starterFraction: 0.12, layout: 'wordSquare', difficulty: 'expert'),
+  PackSpec(pack: 10, cols: 12, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.10, layout: 'large12', difficulty: 'expert'),
 ];
 
 PackSpec packSpec(int pack) => campaignPacks[pack - 1];

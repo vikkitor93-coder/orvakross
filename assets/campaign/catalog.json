@@ -1,0 +1,8 @@
+{
+  "format": "orvakross-campaign",
+  "version": 1,
+  "packs": 10,
+  "levelsPerPack": 10,
+  "languages": ["is", "en"],
+  "note": "Each level is rebuilt from GameConfig.campaignSeed(pack, level). The same seed, language and word bank always produce the same board."
+}

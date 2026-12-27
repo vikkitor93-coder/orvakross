@@ -4,20 +4,37 @@ import 'package:flutter/services.dart';
 import 'core/error_log.dart';
 import 'core/game_config.dart';
 import 'core/strings.dart';
+import 'daily/daily_run.dart';
+import 'daily/daily_seed.dart';
 import 'game/match.dart';
 import 'game/opponent.dart';
+import 'puzzle/bank_puzzle_source.dart';
+import 'puzzle/campaign.dart';
+import 'puzzle/difficulty.dart';
 import 'puzzle/generator.dart';
+import 'puzzle/layout.dart';
+import 'puzzle/puzzle.dart';
+import 'puzzle/puzzle_source.dart';
 import 'puzzle/word_bank.dart';
+import 'quick/puzzle_source.dart';
+import 'quick/quick_match.dart';
+import 'quick/share_code.dart';
 import 'save/profile.dart';
 import 'theme/app_theme.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.store);
+  AppState(this.store, {PuzzleSource? puzzleSource, PuzzleSource? puzzles})
+      : puzzleSource = puzzleSource,
+        puzzles = puzzles ?? puzzleSource;
 
   final ProfileStore store;
+  PuzzleSource? puzzleSource;
+  PuzzleSource? puzzles;
   Profile profile = Profile.fresh();
   WordBank? icelandic;
   WordBank? english;
+  Map<String, Puzzle>? icelandicCampaign;
+  Map<String, Puzzle>? englishCampaign;
   bool ready = false;
   String? loadError;
 
@@ -29,11 +46,17 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     try {
       profile = await store.load();
-      if (kReleaseMode) profile.devMode = false;
-      final isRaw = await rootBundle.loadString('assets/words/is.json');
-      final enRaw = await rootBundle.loadString('assets/words/en.json');
-      icelandic = WordBank.parse(isRaw);
-      english = WordBank.parse(enRaw);
+      final isRaw = await rootBundle.load('assets/words/is.json.gz');
+      final enRaw = await rootBundle.load('assets/words/en.json.gz');
+      icelandic = WordBank.parseBytes(isRaw.buffer.asUint8List());
+      english = WordBank.parseBytes(enRaw.buffer.asUint8List());
+      final isCampaign = await rootBundle.load('assets/campaign/is.json.gz');
+      final enCampaign = await rootBundle.load('assets/campaign/en.json.gz');
+      icelandicCampaign = parseCampaignBoards(isCampaign.buffer.asUint8List());
+      englishCampaign = parseCampaignBoards(enCampaign.buffer.asUint8List());
+      final source = BankPuzzleSource({'is': icelandic!, 'en': english!});
+      puzzleSource ??= source;
+      puzzles ??= source;
       ready = true;
     } catch (e, st) {
       loadError = e.toString();
@@ -43,14 +66,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> persist() async {
-    if (kReleaseMode) profile.devMode = false;
     await store.save(profile);
     notifyListeners();
   }
 
   Future<void> replaceProfile(Profile next) async {
     profile = next;
-    if (kReleaseMode) profile.devMode = false;
     await persist();
   }
 
@@ -61,21 +82,34 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<MatchState> startQuick(OpponentStrength strength) async {
+  Future<MatchState> startQuick(
+    OpponentStrength strength, {
+    String layout = 'random',
+  }) async {
     profile.matchCounter++;
     final seed = GameConfig.quickMatchSeed(
       profile.matchCounter,
       strength.indexValue,
     );
-    final puzzle = generateQuick(bankFor(profile.puzzleLanguage), seed);
-    final match = MatchState.start(
+    final match = startQuickMatch(
+      source: puzzles!,
       id: 'quick-${profile.matchCounter}',
-      mode: MatchMode.quick,
       seed: seed,
-      puzzle: puzzle,
+      language: profile.puzzleLanguage,
       strength: strength,
+      layout: layout,
     );
     profile.games.removeWhere((g) => g.mode == MatchMode.quick && g.finished);
+    profile.games.add(match);
+    profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
+    profile.stats['quickMatches'] = (profile.stats['quickMatches'] ?? 0) + 1;
+    await persist();
+    return match;
+  }
+
+  Future<MatchState> startSharedQuick(ShareCode code) async {
+    final match = startMatchFromShareCode(source: puzzles!, code: code);
+    profile.games.removeWhere((g) => g.id == match.id);
     profile.games.add(match);
     profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
     profile.stats['quickMatches'] = (profile.stats['quickMatches'] ?? 0) + 1;
@@ -88,7 +122,10 @@ class AppState extends ChangeNotifier {
       (g) => g.mode == MatchMode.campaign && g.pack == pack && g.level == level && !g.finished,
     );
     if (existing.isNotEmpty) return existing.first;
-    final puzzle = generateCampaign(bankFor(profile.puzzleLanguage), pack, level);
+    final boards = profile.puzzleLanguage == 'en'
+        ? englishCampaign!
+        : icelandicCampaign!;
+    final puzzle = campaignBoard(boards, pack, level);
     final match = MatchState.start(
       id: 'campaign-$pack-$level',
       mode: MatchMode.campaign,
@@ -105,6 +142,7 @@ class AppState extends ChangeNotifier {
     return match;
   }
 
+  /// Kept so older daily duels can still resume. New daily play uses [startDailyRun].
   Future<MatchState> startDaily(DateTime date, OpponentStrength strength) async {
     final key = '${GameConfig.dailySeed(date)}';
     final existing = profile.games.where(
@@ -125,6 +163,51 @@ class AppState extends ChangeNotifier {
     profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
     await persist();
     return match;
+  }
+
+  Future<DailyRun> startDailyRun(DateTime date, {String? difficulty}) async {
+    final day = dailyCalendarDay(date);
+    if (isFutureDaily(day, DateTime.now())) {
+      throw StateError('Future daily puzzles stay closed');
+    }
+    final key = dailyDateKey(day);
+    final open = profile.dailyProgress.openRun(key);
+    if (open != null) {
+      open.resumeClock(DateTime.now().millisecondsSinceEpoch);
+      await persist();
+      return open;
+    }
+    final seed = dailySeedFromDate(day);
+    final level = difficulty ?? dailyDifficultyFor(day).id;
+    final puzzle = puzzleSource!.generate(
+      seed: seed,
+      language: profile.puzzleLanguage,
+      difficulty: level,
+      layout: dailyLayoutFor(seed).id,
+    );
+    final run = DailyRun.start(
+      dateKey: key,
+      puzzle: puzzle,
+      difficulty: PlayDifficulty.values.indexOf(parseDifficulty(level)) + 1,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    profile.dailyProgress.runs[key] = run;
+    profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
+    await persist();
+    return run;
+  }
+
+  Future<void> saveDailyRun(DailyRun run) async {
+    profile.dailyProgress.runs[run.dateKey] = run;
+    await persist();
+  }
+
+  Future<void> completeDailyRun(DailyRun run) async {
+    run.markFinished(DateTime.now().millisecondsSinceEpoch);
+    profile.dailyProgress.runs[run.dateKey] = run;
+    profile.dailyProgress.recordFinish(run.dateKey, run.elapsedMs);
+    profile.markDaily(run.dateKey, 3);
+    await persist();
   }
 
   Future<void> saveMatch(MatchState match) async {

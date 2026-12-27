@@ -1,5 +1,8 @@
 import '../core/game_config.dart';
 import '../core/seeded_random.dart';
+import 'bank_puzzle_source.dart';
+import 'difficulty.dart';
+import 'layout.dart';
 import 'puzzle.dart';
 import 'word_bank.dart';
 
@@ -11,12 +14,19 @@ class _Slot {
   final List<List<int>> cells;
 }
 
+class _PlacedWord {
+  _PlacedWord(this.slot, this.entry, this.clue);
+  final _Slot slot;
+  final WordEntry entry;
+  final String clue;
+}
+
 /// Builds an arrow-crossword from a seed. The same seed, size, block length
 /// and word bank always produce the same puzzle.
 ///
 /// The layout is a Scandinavian block grid: a clue border, then letter runs of
 /// [block] separated by clue rows and columns. Every letter belongs to one
-/// across word and one down word.
+/// across word and one down word. Each letter block is filled as a word square.
 class PuzzleGenerator {
   PuzzleGenerator(this.bank);
 
@@ -94,95 +104,60 @@ class PuzzleGenerator {
       }
     }
 
-    final index = _Index(bank, block, maxDifficulty);
+    final index = _SquareIndex(bank, block, maxDifficulty);
     final letters = List<String?>.filled(cols * rows, null);
-    final used = <String>{};
-    final chosen = List<WordEntry?>.filled(slots.length, null);
-    var nodes = 0;
+    final placed = <_PlacedWord>[];
 
-    List<WordEntry> candidates(int slotIndex) {
-      final slot = slots[slotIndex];
-      final constrained = <int, String>{};
-      for (var i = 0; i < slot.cells.length; i++) {
-        final c = slot.cells[i][0];
-        final r = slot.cells[i][1];
-        final existing = letters[at(c, r)];
-        if (existing != null) constrained[i] = existing;
-      }
-      final pool = index.matching(constrained);
-      final out = <WordEntry>[];
-      for (final entry in pool) {
-        if (used.contains(entry.word)) continue;
-        var ok = true;
-        for (var i = 0; i < slot.cells.length; i++) {
-          final c = slot.cells[i][0];
-          final r = slot.cells[i][1];
-          final existing = letters[at(c, r)];
-          if (existing != null && existing != entry.word[i]) {
-            ok = false;
-            break;
-          }
+    final blockOrigins = <List<int>>[];
+    for (var r = 1; r < rows; r += step) {
+      for (var c = 1; c < cols; c += step) {
+        if (c + block - 1 < cols && r + block - 1 < rows) {
+          blockOrigins.add([c, r]);
         }
-        if (ok) out.add(entry);
       }
-      return out;
+    }
+    if (blockOrigins.isEmpty) throw StateError('no letter blocks');
+
+    final chosenSquares = _chooseSquares(
+      index: index,
+      rng: rng,
+      count: blockOrigins.length,
+      maxDifficulty: maxDifficulty,
+    );
+    if (chosenSquares == null) throw StateError('fill failed');
+
+    for (var b = 0; b < blockOrigins.length; b++) {
+      final origin = blockOrigins[b];
+      final square = chosenSquares[b];
+      final originCol = origin[0];
+      final originRow = origin[1];
+      for (var i = 0; i < block; i++) {
+        for (var j = 0; j < block; j++) {
+          letters[at(originCol + j, originRow + i)] = square.rows[i].word[j];
+        }
+      }
+      for (var i = 0; i < block; i++) {
+        final across = slots.firstWhere(
+          (slot) =>
+              slot.dir == ArrowDir.right &&
+              slot.cells.first[0] == originCol &&
+              slot.cells.first[1] == originRow + i,
+        );
+        final down = slots.firstWhere(
+          (slot) =>
+              slot.dir == ArrowDir.down &&
+              slot.cells.first[0] == originCol + i &&
+              slot.cells.first[1] == originRow,
+        );
+        placed.add(_PlacedWord(across, square.rows[i], _clueFor(square.rows[i], rng)));
+        placed.add(_PlacedWord(down, square.cols[i], _clueFor(square.cols[i], rng)));
+      }
     }
 
-    bool fill(int depth) {
-      if (depth >= slots.length) return true;
-      if (nodes++ > 120000) return false;
-
-      var best = depth;
-      var bestCount = 1 << 30;
-      for (var i = depth; i < slots.length; i++) {
-        final n = candidates(i).length;
-        if (n < bestCount) {
-          bestCount = n;
-          best = i;
-        }
-      }
-      if (bestCount == 0) return false;
-      final swap = slots[depth];
-      slots[depth] = slots[best];
-      slots[best] = swap;
-
-      final slot = slots[depth];
-      final options = candidates(depth);
-      rng.shuffle(options);
-      for (final entry in options) {
-        final written = <int>[];
-        for (var i = 0; i < slot.cells.length; i++) {
-          final c = slot.cells[i][0];
-          final r = slot.cells[i][1];
-          final idx = at(c, r);
-          if (letters[idx] == null) {
-            letters[idx] = entry.word[i];
-            written.add(idx);
-          }
-        }
-        used.add(entry.word);
-        chosen[depth] = entry;
-        var blocked = false;
-        for (var i = depth + 1; i < slots.length; i++) {
-          if (candidates(i).isEmpty) {
-            blocked = true;
-            break;
-          }
-        }
-        if (!blocked && fill(depth + 1)) return true;
-        used.remove(entry.word);
-        chosen[depth] = null;
-        for (final idx in written) {
-          letters[idx] = null;
-        }
-        if (nodes > 120000) return false;
-      }
-      return false;
+    if (placed.length != slots.length) {
+      throw StateError('placed ${placed.length} of ${slots.length} slots');
     }
 
-    if (!fill(0)) throw StateError('fill failed');
-
-    // chosen[] follows the rearranged slot order.
     final cells = <PuzzleCell>[];
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
@@ -193,15 +168,14 @@ class PuzzleGenerator {
           cells.add(PuzzleCell.block());
         } else {
           final clues = <ClueText>[];
-          for (var i = 0; i < slots.length; i++) {
-            final slot = slots[i];
-            if (slot.clueCol == c && slot.clueRow == r) {
-              final entry = chosen[i]!;
-              final usePicture = entry.pictureId != null && rng.nextInt(3) == 0;
+          for (final item in placed) {
+            if (item.slot.clueCol == c && item.slot.clueRow == r) {
+              final usePicture =
+                  item.entry.pictureId != null && rng.nextInt(3) == 0;
               clues.add(ClueText(
-                dir: slot.dir,
-                text: entry.clues.first,
-                pictureId: usePicture ? entry.pictureId : null,
+                dir: item.slot.dir,
+                text: item.clue,
+                pictureId: usePicture ? item.entry.pictureId : null,
               ));
             }
           }
@@ -214,18 +188,16 @@ class PuzzleGenerator {
       }
     }
 
-    final words = <WordSlot>[];
-    for (var i = 0; i < slots.length; i++) {
-      final slot = slots[i];
-      final entry = chosen[i]!;
-      words.add(WordSlot(
-        answer: entry.word,
-        clue: entry.clues.first,
-        dir: slot.dir,
-        cells: slot.cells,
-        pictureId: entry.pictureId,
-      ));
-    }
+    final words = <WordSlot>[
+      for (final item in placed)
+        WordSlot(
+          answer: item.entry.word,
+          clue: item.clue,
+          dir: item.slot.dir,
+          cells: item.slot.cells,
+          pictureId: item.entry.pictureId,
+        ),
+    ];
 
     final letterPositions = <List<int>>[];
     for (var r = 0; r < rows; r++) {
@@ -250,7 +222,184 @@ class PuzzleGenerator {
       cells: cells,
       words: words,
       starters: starters,
+      layout: 'wordSquare',
+      difficulty: maxDifficulty <= 2
+          ? 'easy'
+          : maxDifficulty <= 3
+              ? 'medium'
+              : maxDifficulty <= 4
+                  ? 'hard'
+                  : 'expert',
     );
+  }
+
+  List<_Square>? _chooseSquares({
+    required _SquareIndex index,
+    required SeededRandom rng,
+    required int count,
+    required int maxDifficulty,
+  }) {
+    final chosen = <_Square>[];
+    final used = <String>{};
+
+    if (index.length == 3) {
+      final catalog = index.squares ??= _enumerateSquares(index);
+      final order = [...catalog];
+      rng.shuffle(order);
+      if (maxDifficulty <= 3) {
+        order.sort((a, b) => _squareTier(a).compareTo(_squareTier(b)));
+      }
+      bool search(int depth) {
+        if (depth >= count) return true;
+        for (final square in order) {
+          if (_squareWords(square).any(used.contains)) continue;
+          chosen.add(square);
+          used.addAll(_squareWords(square));
+          if (search(depth + 1)) return true;
+          chosen.removeLast();
+          used.removeAll(_squareWords(square));
+        }
+        return false;
+      }
+
+      if (!search(0)) return null;
+      return chosen;
+    }
+
+    for (var i = 0; i < count; i++) {
+      final square = _fillSquare(index, rng, used, maxDifficulty);
+      if (square == null) return null;
+      chosen.add(square);
+      used.addAll(_squareWords(square));
+    }
+    return chosen;
+  }
+
+  _Square? _fillSquare(
+    _SquareIndex index,
+    SeededRandom rng,
+    Set<String> used,
+    int maxDifficulty,
+  ) {
+    final n = index.length;
+    final rows = List<WordEntry?>.filled(n, null);
+    var nodes = 0;
+
+    List<WordEntry> rowCandidates(int row) {
+      final out = <WordEntry>[];
+      for (final entry in index.entries) {
+        if (used.contains(entry.word)) continue;
+        var ok = true;
+        for (var col = 0; col < n; col++) {
+          final prefix = StringBuffer();
+          for (var r = 0; r < row; r++) {
+            prefix.write(rows[r]!.word[col]);
+          }
+          prefix.write(entry.word[col]);
+          if (!index.prefixes.contains(prefix.toString())) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) out.add(entry);
+      }
+      rng.shuffle(out);
+      return out;
+    }
+
+    bool fill(int row) {
+      if (row >= n) {
+        final cols = <WordEntry>[];
+        final local = {...used, for (final entry in rows) entry!.word};
+        for (var col = 0; col < n; col++) {
+          final word = String.fromCharCodes([
+            for (var r = 0; r < n; r++) rows[r]!.word.codeUnitAt(col),
+          ]);
+          final entry = index.byWord[word];
+          if (entry == null || local.contains(word)) return false;
+          local.add(word);
+          cols.add(entry);
+        }
+        return true;
+      }
+      if (nodes++ > 80000) return false;
+      for (final entry in rowCandidates(row)) {
+        rows[row] = entry;
+        if (fill(row + 1)) return true;
+        rows[row] = null;
+        if (nodes > 80000) return false;
+      }
+      return false;
+    }
+
+    if (!fill(0)) return null;
+
+    final colEntries = <WordEntry>[];
+    for (var col = 0; col < n; col++) {
+      final word = String.fromCharCodes([
+        for (var r = 0; r < n; r++) rows[r]!.word.codeUnitAt(col),
+      ]);
+      colEntries.add(index.byWord[word]!);
+    }
+    return _Square(
+      rows: [for (final entry in rows) entry!],
+      cols: colEntries,
+    );
+  }
+
+  List<_Square> _enumerateSquares(_SquareIndex index) {
+    final n = index.length;
+    final rows = List<WordEntry?>.filled(n, null);
+    final found = <_Square>[];
+    final seen = <String>{};
+
+    bool prefixOk(int row, WordEntry entry) {
+      for (var col = 0; col < n; col++) {
+        final prefix = StringBuffer();
+        for (var r = 0; r < row; r++) {
+          prefix.write(rows[r]!.word[col]);
+        }
+        prefix.write(entry.word[col]);
+        if (!index.prefixes.contains(prefix.toString())) return false;
+      }
+      return true;
+    }
+
+    void rec(int row) {
+      if (row >= n) {
+        final cols = <WordEntry>[];
+        final words = <String>{for (final entry in rows) entry!.word};
+        for (var col = 0; col < n; col++) {
+          final word = String.fromCharCodes([
+            for (var r = 0; r < n; r++) rows[r]!.word.codeUnitAt(col),
+          ]);
+          final entry = index.byWord[word];
+          if (entry == null || words.contains(word)) return;
+          words.add(word);
+          cols.add(entry);
+        }
+        final key = (words.toList()..sort()).join(',');
+        if (seen.add(key)) {
+          found.add(_Square(
+            rows: [for (final entry in rows) entry!],
+            cols: cols,
+          ));
+        }
+        return;
+      }
+      for (final entry in index.entries) {
+        if (rows.take(row).any((chosen) => chosen!.word == entry.word)) {
+          continue;
+        }
+        if (!prefixOk(row, entry)) continue;
+        rows[row] = entry;
+        rec(row + 1);
+        rows[row] = null;
+      }
+    }
+
+    rec(0);
+    return found;
   }
 
   List<_Slot> _slots(List<CellKind> kind, int cols, int rows) {
@@ -283,67 +432,65 @@ class PuzzleGenerator {
   }
 }
 
-class _Index {
-  _Index(WordBank bank, int length, int maxDifficulty) {
+class _Square {
+  _Square({required this.rows, required this.cols});
+  final List<WordEntry> rows;
+  final List<WordEntry> cols;
+}
+
+Set<String> _squareWords(_Square square) => {
+      for (final entry in square.rows) entry.word,
+      for (final entry in square.cols) entry.word,
+    };
+
+int _squareTier(_Square square) {
+  var total = 0;
+  var count = 0;
+  for (final entry in [...square.rows, ...square.cols]) {
+    total += entry.difficulty;
+    count++;
+  }
+  return count == 0 ? 0 : total;
+}
+
+class _SquareIndex {
+  _SquareIndex(WordBank bank, this.length, int maxDifficulty) {
     entries = bank.ofLength(length, maxDifficulty);
-    byPos = List.generate(length, (_) => <String, List<WordEntry>>{});
     for (final entry in entries) {
-      for (var i = 0; i < entry.word.length; i++) {
-        byPos[i].putIfAbsent(entry.word[i], () => <WordEntry>[]).add(entry);
+      byWord[entry.word] = entry;
+      for (var i = 1; i <= entry.word.length; i++) {
+        final prefix = entry.word.substring(0, i);
+        prefixes.add(prefix);
+        byPrefix.putIfAbsent(prefix, () => <WordEntry>[]).add(entry);
       }
     }
   }
 
+  final int length;
   late final List<WordEntry> entries;
-  late final List<Map<String, List<WordEntry>>> byPos;
+  final Map<String, WordEntry> byWord = {};
+  final Set<String> prefixes = {};
+  final Map<String, List<WordEntry>> byPrefix = {};
+  List<_Square>? squares;
+}
 
-  List<WordEntry> matching(Map<int, String> constrained) {
-    if (constrained.isEmpty) return entries;
-    final first = constrained.entries.first;
-    final base = byPos[first.key][first.value] ?? const <WordEntry>[];
-    if (constrained.length == 1) return base;
-    return base.where((entry) {
-      for (final item in constrained.entries) {
-        if (entry.word[item.key] != item.value) return false;
-      }
-      return true;
-    }).toList();
+String _clueFor(WordEntry entry, SeededRandom rng) {
+  if (entry.clues.isEmpty) {
+    throw StateError('word ${entry.word} has no usable clue');
   }
+  return entry.clues[rng.nextInt(entry.clues.length)];
 }
 
 Puzzle generateDaily(WordBank bank, DateTime date) {
-  return PuzzleGenerator(bank).generate(
-    seed: GameConfig.dailySeed(date),
-    cols: playCols,
-    rows: playRows,
-    block: playBlock,
-    maxDifficulty: 2,
-    starterFraction: 0.2,
-    id: 'daily-${GameConfig.dailySeed(date)}',
-  );
-}
-
-Puzzle generateCampaign(WordBank bank, int pack, int level) {
-  final spec = packSpec(pack);
-  return PuzzleGenerator(bank).generate(
-    seed: GameConfig.campaignSeed(pack, level),
-    cols: spec.cols,
-    rows: spec.rows,
-    block: spec.block,
-    maxDifficulty: spec.maxDifficulty,
-    starterFraction: spec.starterFraction,
-    id: 'campaign-$pack-$level',
-  );
+  return generateDailyBoard(bank, date);
 }
 
 Puzzle generateQuick(WordBank bank, int seed) {
-  return PuzzleGenerator(bank).generate(
+  return generateLaidOut(
+    bank: bank,
     seed: seed,
-    cols: playCols,
-    rows: playRows,
-    block: playBlock,
-    maxDifficulty: 2,
-    starterFraction: 0.2,
+    layout: PuzzleLayout.medium9,
+    difficulty: PlayDifficulty.medium,
     id: 'quick-$seed',
   );
 }

@@ -15,14 +15,19 @@
 | `lib/game/` | Match state, scoring, computer opponent |
 | `lib/save/` | Profile, backup zip, handoff text, save migration |
 | `lib/ui/` | Screens, board, drag, picture clues |
-| `assets/words/` | Swappable word lists |
+| `lib/dev/` | Hidden developer tools: scenes, notes, captures, error log, self-tests |
+| `assets/words/` | Compact gzip word and clue banks |
+| `assets/campaign/` | Campaign catalog: 10 packs x 10 levels, rebuilt from seeds |
+| `lib/puzzle/campaign.dart` | Campaign catalog, level checks |
+| `lib/puzzle/clue_filter.dart` | Function-word and vague-clue filters |
+| `lib/ui/credits_screen.dart` | Credits and licences |
 | `assets/fonts/` | Noto Sans |
 
 ## Puzzle generation
 
 `PuzzleGenerator` builds a Scandinavian block grid from a seed. A clue border surrounds letter runs. The run length is 3 on early boards and 4 on later campaign packs. The filler places words so every letter matches both its across word and its down word. The same seed and word bank always produce the same board.
 
-Daily puzzles use the date seed. Campaign puzzles use the campaign seed. Quick matches use the quick-match seed. The seed formulas are in `GameConfig`.
+Daily puzzles use the date seed. Campaign puzzles use the campaign seed. Quick matches use the quick-match seed. The seed formulas are in `GameConfig`. The 100 campaign levels per language are generated from those seeds and shipped as boards in `assets/campaign/`. Function words and vague clues are excluded before a board is filled. Packs 1-4 stay on tiers 1-3.
 
 ## Match
 
@@ -34,4 +39,4 @@ The profile is stored locally with `shared_preferences`. Export writes a zip wit
 
 ## Release and developer builds
 
-`kReleaseMode` hides the developer screen and forces developer mode off. Debug and profile builds can open it from the About page.
+`kReleaseMode` hides the developer screen and forces developer mode off. Debug and profile builds can open it by tapping the version line seven times in Settings, or on the About page. Developer notes, captures and the error log stay on the device. A debug backup zip may include a `dev/` folder. Import still reads `save.json` and ignores unknown files.

@@ -130,7 +130,7 @@ class MatchState {
       playerScore: 0,
       opponentScore: 0,
       playerTurn: true,
-      hintsLeft: GameConfig.startingHints,
+      hintsLeft: hintsFor(strength),
       turnNumber: 1,
       finished: _boardFull(puzzle, locked),
       pack: pack,
@@ -344,6 +344,13 @@ class MatchState {
     playerTurn = !playerTurn;
     turnNumber++;
   }
+
+  static int hintsFor(OpponentStrength strength) => switch (strength) {
+        OpponentStrength.easy => 5,
+        OpponentStrength.medium => 3,
+        OpponentStrength.hard => 2,
+        OpponentStrength.expert => 1,
+      };
 
   static bool _boardFull(Puzzle puzzle, Set<String> locked) {
     for (final pos in puzzle.letterCells) {

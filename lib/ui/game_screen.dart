@@ -1,14 +1,17 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../core/game_config.dart';
+import '../dev/dev_session.dart';
 import '../game/match.dart';
 import '../game/scoring.dart';
 import '../puzzle/puzzle.dart';
+import '../quick/ai_turn.dart';
+import '../quick/quick_match.dart';
 import '../theme/app_theme.dart';
 import 'fullscreen.dart';
 import 'picture_clue.dart';
+import 'share_code_panel.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -16,11 +19,15 @@ class GameScreen extends StatefulWidget {
     required this.app,
     required this.match,
     this.revealSolution = false,
+    this.sandbox = false,
   });
 
   final AppState app;
   final MatchState match;
   final bool revealSolution;
+
+  /// Test scenes skip writing the live save.
+  final bool sandbox;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -39,6 +46,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   late final AnimationController _reject;
   List<List<int>> _hintCells = const [];
   String? _toast;
+  String? _selectedClue;
   bool _busy = false;
   final Set<int> _swapPick = {};
 
@@ -60,6 +68,12 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           });
         }
       });
+    DevSession.showScreen(
+      'game',
+      seed: match.seed,
+      matchId: match.id,
+      matchJson: match.toJson(),
+    );
     if (!match.playerTurn && !match.finished) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _runComputer());
     }
@@ -71,7 +85,16 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  Future<void> _persist() => widget.app.saveMatch(match);
+  Future<void> _persist() {
+    DevSession.showScreen(
+      'game',
+      seed: match.seed,
+      matchId: match.id,
+      matchJson: match.toJson(),
+    );
+    if (widget.sandbox) return Future.value();
+    return widget.app.saveMatch(match);
+  }
 
   void _show(String text) {
     setState(() => _toast = text);
@@ -83,7 +106,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   Future<void> _runComputer() async {
     if (_busy || match.finished || match.playerTurn) return;
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await Future<void>.delayed(computerThinkDelay);
+    if (!mounted) return;
     playComputerTurn(match);
     await _persist();
     if (!mounted) return;
@@ -115,7 +139,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       _dragTileId = null;
       _dragGlobal = null;
     });
-    if (tileId == null || !match.playerTurn || match.finished) return;
+    if (tileId == null || !match.playerTurn || match.finished || _busy) return;
 
     final rackBox = _rackKey.currentContext?.findRenderObject() as RenderBox?;
     if (rackBox != null) {
@@ -199,12 +223,34 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             Column(
               children: [
                 _topBar(s, c),
+                MatchShareBar(app: widget.app, match: match),
                 Expanded(child: _board(c)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                  child: Text(
+                    _selectedClue ?? widget.app.s('tapClue'),
+                    key: const ValueKey('selected-clue'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _selectedClue == null ? c.muted : c.ink,
+                      fontSize: 16,
+                      height: 1.25,
+                      fontWeight: _selectedClue == null ? FontWeight.w400 : FontWeight.w600,
+                    ),
+                  ),
+                ),
                 SizedBox(
                   height: 22,
-                  child: _toast == null
-                      ? null
-                      : Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
+                  child: _busy
+                      ? Text(
+                          s('opponentThinking'),
+                          key: const ValueKey('opponent-thinking'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: c.muted),
+                        )
+                      : _toast == null
+                          ? null
+                          : Text(_toast!, textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
                 ),
                 _rack(c),
                 _actions(s, c),
@@ -232,7 +278,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           const SizedBox(width: 6),
           _pill(s('opponent'), match.opponentScore, !match.playerTurn, c),
           const Spacer(),
-          if (!kReleaseMode && widget.app.profile.devMode)
+          if (widget.app.profile.devMode)
             Text('${s('seed')} ${match.seed}', style: TextStyle(color: c.muted, fontSize: 12)),
           FullscreenButton(label: s('fullscreen'), color: c.ink),
         ],
@@ -295,7 +341,17 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     if (cell.kind == CellKind.block) {
       child = ColoredBox(color: c.background);
     } else if (cell.kind == CellKind.clue) {
-      child = _clue(cell, size, c);
+      child = Semantics(
+        button: true,
+        label: cell.clues.map((clue) => clue.text).join('. '),
+        child: GestureDetector(
+          onTap: () {
+            final text = cell.clues.map((clue) => clue.text).join(' · ');
+            setState(() => _selectedClue = text.isEmpty ? null : text);
+          },
+          child: _clue(cell, size, c),
+        ),
+      );
     } else {
       final locked = match.isLocked(col, row);
       final pendingId = match.pending[cellKey(col, row)];
@@ -361,20 +417,31 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
               child: Row(
                 children: [
                   Icon(
-                    clue.dir == ArrowDir.right ? Icons.arrow_right : Icons.arrow_drop_down,
-                    size: size * 0.28,
+                    switch (clue.dir) {
+                      ArrowDir.down => Icons.arrow_drop_down,
+                      ArrowDir.downRight => Icons.subdirectory_arrow_right,
+                      ArrowDir.rightDown => Icons.subdirectory_arrow_left,
+                      ArrowDir.right => Icons.arrow_right,
+                    },
+                    size: size < 40 ? size * 0.62 : size * 0.28,
                     color: c.clueInk,
                   ),
-                  Expanded(
-                    child: clue.pictureId != null
-                        ? PictureClue(id: clue.pictureId!, color: c.clueInk)
-                        : Text(
-                            clue.text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.clueInk, fontSize: size * 0.16, height: 1.05),
-                          ),
-                  ),
+                  if (size >= 40)
+                    Expanded(
+                      child: clue.pictureId != null
+                          ? PictureClue(id: clue.pictureId!, color: c.clueInk)
+                          : Text(
+                              clue.text,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.clueInk,
+                                fontSize: 11,
+                                height: 1.05,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
                 ],
               ),
             ),
@@ -442,7 +509,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     return GestureDetector(
       key: ValueKey('tile-${tile.id}'),
       onPanStart: (d) {
-        if (!match.playerTurn || match.finished) return;
+        if (!match.playerTurn || match.finished || _busy) return;
         setState(() {
           _dragTileId = tile.id;
           _dragGlobal = d.globalPosition;
@@ -543,7 +610,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: match.playerTurn && !match.finished && match.pending.isEmpty
+              onPressed: match.playerTurn && !match.finished && !_busy && match.pending.isEmpty
                   ? _openSwap
                   : null,
               child: Text(s('swap')),
@@ -553,7 +620,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: c.primary),
-              onPressed: !match.playerTurn || match.finished
+              onPressed: !match.playerTurn || match.finished || _busy
                   ? null
                   : () async {
                       if (canSubmit) {
@@ -570,7 +637,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton(
-              onPressed: match.playerTurn && !match.finished
+              onPressed: match.playerTurn && !match.finished && !_busy
                   ? () {
                       if (match.hintsLeft <= 0) {
                         _show(s('noHints'));
@@ -584,7 +651,10 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                       _persist();
                     }
                   : null,
-              child: Text('${s('hint')} ${match.hintsLeft}'),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${s('hint')} ${match.hintsLeft}'),
+              ),
             ),
           ),
         ],
@@ -688,6 +758,14 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
               Text(title, style: TextStyle(color: c.ink, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text('${match.playerScore} – ${match.opponentScore}', style: TextStyle(color: c.ink)),
+              if (match.mode == MatchMode.quick) ...[
+                const SizedBox(height: 8),
+                Text(codeForMatch(match).encode(), style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
+                TextButton(
+                  onPressed: () => copyAndShareCode(codeForMatch(match).encode()),
+                  child: Text(s('shareCode')),
+                ),
+              ],
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),

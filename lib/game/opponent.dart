@@ -35,6 +35,7 @@ class ComputerOpponent {
       OpponentStrength.easy => 1,
       OpponentStrength.medium => 2,
       OpponentStrength.hard => GameConfig.rackSize,
+      OpponentStrength.expert => GameConfig.rackSize,
     };
 
     if (strength == OpponentStrength.easy && rng.nextInt(100) < 35) {
@@ -55,7 +56,8 @@ class ComputerOpponent {
 
     if (moves.isEmpty) {
       if (match.bag.isNotEmpty && match.opponentRack.isNotEmpty) {
-        final count = strength == OpponentStrength.hard
+        final count = strength == OpponentStrength.hard ||
+                strength == OpponentStrength.expert
             ? match.opponentRack.length
             : 1 + rng.nextInt(match.opponentRack.length);
         final ids = match.opponentRack.map((t) => t.id).toList();
@@ -98,6 +100,9 @@ class ComputerOpponent {
     });
     if (strength == OpponentStrength.medium && rng.nextBool()) {
       return options[rng.nextInt(options.length)];
+    }
+    if (strength == OpponentStrength.expert) {
+      return options.first;
     }
     return options.first;
   }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/game_config.dart';
+import '../daily/daily_progress.dart';
 import '../game/match.dart';
 import '../theme/app_theme.dart';
 
@@ -17,13 +18,14 @@ class Profile {
     required this.tutorialDone,
     required this.campaignDone,
     required this.dailyStars,
+    DailyProgress? dailyProgress,
     required this.stats,
     required this.awards,
     required this.achievements,
     required this.games,
     required this.matchCounter,
     required this.devMode,
-  });
+  }) : dailyProgress = dailyProgress ?? DailyProgress();
 
   AppThemeId theme;
   String uiLanguage; // is | en
@@ -36,6 +38,9 @@ class Profile {
 
   /// Date key YYYYMMDD to stars 1-3.
   Map<String, int> dailyStars;
+
+  /// Best times and in-progress daily runs. See DailyProgress.
+  DailyProgress dailyProgress;
 
   Map<String, int> stats;
   List<String> awards;
@@ -52,6 +57,7 @@ class Profile {
         tutorialDone: false,
         campaignDone: {},
         dailyStars: {},
+        dailyProgress: DailyProgress(),
         stats: {
           'gamesPlayed': 0,
           'gamesWon': 0,
@@ -91,7 +97,7 @@ class Profile {
   void markDaily(String dateKey, int stars) {
     final previous = dailyStars[dateKey] ?? 0;
     if (stars > previous) dailyStars[dateKey] = stars;
-    stats['dailyFinished'] = dailyStars.length;
+    stats['dailyFinished'] = dailyProgress.finishedKeys(dailyStars).length;
     if (stars >= 3 && !awards.contains('daily-$dateKey')) {
       awards.add('daily-$dateKey');
     }
@@ -127,6 +133,7 @@ class Profile {
         },
         'daily': {
           'stars': dailyStars,
+          ...dailyProgress.toJson(),
         },
         'stats': stats,
         'awards': awards,
@@ -156,6 +163,7 @@ class Profile {
         (k, v) => MapEntry(k, ((v as List?) ?? const []).map((e) => e as int).toList()),
       ),
       dailyStars: starsRaw.map((k, v) => MapEntry(k, v as int)),
+      dailyProgress: DailyProgress.fromJson(daily),
       stats: Map<String, int>.from(
         (migrated['stats'] as Map?)?.map((k, v) => MapEntry(k.toString(), v as int)) ??
             Profile.fresh().stats,

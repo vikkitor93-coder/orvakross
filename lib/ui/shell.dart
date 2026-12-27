@@ -1,19 +1,29 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
-import '../core/error_log.dart';
 import '../core/game_config.dart';
+import '../dev/dev_export.dart';
+import '../dev/dev_gate.dart';
+import '../dev/dev_host.dart';
+import '../dev/dev_session.dart';
 import '../game/match.dart';
 import '../puzzle/generator.dart';
+import '../quick/share_code.dart';
 import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
+import 'credits_screen.dart';
+import 'daily_play_screen.dart';
+import 'daily_screen.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
+import 'guide_screen.dart';
+import 'share_code_panel.dart';
+import 'tutorial_screen.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key, required this.app});
@@ -26,7 +36,7 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   late String tab;
-  int _versionTaps = 0;
+  final DevUnlock _unlock = DevUnlock();
 
   AppState get app => widget.app;
 
@@ -34,9 +44,76 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     tab = app.profile.startScreen;
+    DevSession.showScreen(tab);
+    DevSession.tabRequest.addListener(_onTabRequest);
+    DevSession.openRoute = _openDevRoute;
+    DevSession.openTutorial = _openTutorial;
     if (!app.profile.tutorialDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTutorial());
     }
+  }
+
+  @override
+  void dispose() {
+    DevSession.tabRequest.removeListener(_onTabRequest);
+    if (DevSession.openRoute == _openDevRoute) DevSession.openRoute = null;
+    if (DevSession.openTutorial == _openTutorial) DevSession.openTutorial = null;
+    super.dispose();
+  }
+
+  void _onTabRequest() {
+    final next = DevSession.tabRequest.value;
+    if (next == null) return;
+    DevSession.tabRequest.value = null;
+    if (!mounted) return;
+    setState(() => tab = next);
+    DevSession.showScreen(next);
+  }
+
+  Future<void> _openDevRoute(String route) async {
+    if (!mounted) return;
+    switch (route) {
+      case 'settings':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => SettingsScreen(app: app, onVersionTap: _onVersionTap)),
+        );
+      case 'backup':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => BackupScreen(app: app)),
+        );
+      case 'campaign':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => CampaignScreen(app: app)),
+        );
+      case 'awards':
+        _page(context, app.s('awards'), _plainOrEmpty(app.profile.awards, app.s('emptyAwards')));
+      case 'achievements':
+        _page(
+          context,
+          app.s('achievements'),
+          _plainOrEmpty(app.profile.achievements, app.s('emptyAchievements')),
+        );
+      case 'guide':
+        await openGuide(context, app);
+      case 'about':
+        _page(context, app.s('about'), Padding(padding: const EdgeInsets.all(16), child: Text(app.s('aboutBody'))));
+    }
+  }
+
+  Widget _plainOrEmpty(List<String> items, String empty) {
+    if (items.isEmpty) {
+      return Padding(padding: const EdgeInsets.all(16), child: Text(empty));
+    }
+    return ListView(children: [for (final item in items) ListTile(title: Text(item))]);
+  }
+
+  void _page(BuildContext context, String title, Widget body) {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body),
+    ));
   }
 
   GameColors get colors => colorsFor(app.profile.theme);
@@ -48,7 +125,14 @@ class _ShellScreenState extends State<ShellScreen> {
     final body = switch (tab) {
       'daily' => DailyTab(app: app, onPlay: _playDaily),
       'me' => MeTab(app: app, onVersionTap: _onVersionTap),
-      _ => HomeTab(app: app, onQuick: _playQuick, onCampaign: _openCampaign, onDaily: () => setState(() => tab = 'daily')),
+      _ => HomeTab(
+            app: app,
+            onQuick: _playQuick,
+            onCampaign: _openCampaign,
+            onDaily: () => setState(() => tab = 'daily'),
+            onGuide: () => openGuide(context, app),
+            onEnterCode: _openEnterCode,
+          ),
     };
     return Scaffold(
       backgroundColor: c.background,
@@ -58,6 +142,7 @@ class _ShellScreenState extends State<ShellScreen> {
         selectedIndex: tab == 'daily' ? 1 : tab == 'me' ? 2 : 0,
         onDestinationSelected: (i) => setState(() {
           tab = i == 1 ? 'daily' : i == 2 ? 'me' : 'home';
+          DevSession.showScreen(tab);
         }),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.home_outlined), label: s('home')),
@@ -68,27 +153,72 @@ class _ShellScreenState extends State<ShellScreen> {
     );
   }
 
-  Future<OpponentStrength?> _pickStrength() {
+  Future<(OpponentStrength, String)?> _pickQuickOptions() async {
     final s = app.s;
-    return showDialog<OpponentStrength>(
+    var difficulty = OpponentStrength.medium;
+    var layout = 'random';
+    final layouts = <String, String>{
+      'random': s('random'),
+      'wordSquare': s('layoutWordSquare'),
+      'small7': s('layoutSmall7'),
+      'medium9': s('layoutMedium9'),
+      'tall': s('layoutTall'),
+      'large12': s('layoutLarge12'),
+      'silhouette': s('layoutSilhouette'),
+    };
+    return showDialog<(OpponentStrength, String)>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(s('chooseStrength')),
-        children: [
-          for (final strength in OpponentStrength.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, strength),
-              child: Text(s(strength.name)),
-            ),
-        ],
-      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialog) {
+            return AlertDialog(
+              title: Text(s('chooseDifficulty')),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final strength in OpponentStrength.values)
+                      ListTile(
+                        key: ValueKey('difficulty-${strength.name}'),
+                        title: Text(s(strength.name)),
+                        selected: difficulty == strength,
+                        onTap: () => setDialog(() => difficulty = strength),
+                      ),
+                    const SizedBox(height: 8),
+                    Text(s('chooseLayout')),
+                    for (final entry in layouts.entries)
+                      ListTile(
+                        key: ValueKey('layout-${entry.key}'),
+                        title: Text(entry.value),
+                        selected: layout == entry.key,
+                        onTap: () => setDialog(() => layout = entry.key),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(s('cancel')),
+                ),
+                FilledButton(
+                  key: const ValueKey('start-quick'),
+                  onPressed: () => Navigator.pop(context, (difficulty, layout)),
+                  child: Text(s('play')),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
   Future<void> _playQuick() async {
-    final strength = await _pickStrength();
-    if (strength == null) return;
-    final match = await app.startQuick(strength);
+    final choice = await _pickQuickOptions();
+    if (choice == null) return;
+    final match = await app.startQuick(choice.$1, layout: choice.$2);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => GameScreen(app: app, match: match),
@@ -97,12 +227,17 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _playDaily(DateTime date) async {
-    final strength = await _pickStrength();
-    if (strength == null) return;
-    final match = await app.startDaily(date, strength);
+    final run = await app.startDailyRun(date);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => GameScreen(app: app, match: match),
+      builder: (_) => DailyPlayScreen(app: app, run: run),
+    ));
+    setState(() {});
+  }
+
+  Future<void> _openEnterCode() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => EnterCodeScreen(app: app),
     ));
     setState(() {});
   }
@@ -115,51 +250,14 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _openTutorial() async {
-    final s = app.s;
-    final steps = [s('tut1'), s('tut2'), s('tut3')];
-    var i = 0;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialog) {
-            return AlertDialog(
-              title: Text(s('tutorial')),
-              content: Text(steps[i]),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(s('skip')),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (i >= steps.length - 1) {
-                      Navigator.pop(context);
-                    } else {
-                      setDialog(() => i++);
-                    }
-                  },
-                  child: Text(i >= steps.length - 1 ? s('done') : s('next')),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    app.profile.tutorialDone = true;
-    await app.persist();
+    if (!mounted) return;
+    await openTutorial(context, app);
   }
 
   void _onVersionTap() {
-    if (kReleaseMode) return;
-    _versionTaps++;
-    if (_versionTaps >= 7) {
-      _versionTaps = 0;
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => DevScreen(app: app),
-      ));
+    if (!devToolsAvailable) return;
+    if (_unlock.tap()) {
+      openDevScreen(context, app);
     }
   }
 }
@@ -171,12 +269,16 @@ class HomeTab extends StatelessWidget {
     required this.onQuick,
     required this.onCampaign,
     required this.onDaily,
+    required this.onGuide,
+    required this.onEnterCode,
   });
 
   final AppState app;
   final VoidCallback onQuick;
   final VoidCallback onCampaign;
   final VoidCallback onDaily;
+  final VoidCallback onGuide;
+  final VoidCallback onEnterCode;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +313,14 @@ class HomeTab extends StatelessWidget {
           FilledButton(onPressed: onCampaign, child: Text(s('campaign'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: onDaily, child: Text(s('dailyPuzzle'))),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('home-guide'),
+            onPressed: onGuide,
+            child: Text(s('guide')),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onEnterCode, child: Text(s('enterCode'))),
           const SizedBox(height: 8),
           FilledButton(onPressed: null, child: Text(s('onlineSoon'))),
           const Spacer(),
@@ -253,7 +363,14 @@ class CampaignScreen extends StatelessWidget {
                         onPressed: !app.profile.levelOpen(pack, level)
                             ? null
                             : () async {
-                                final match = await app.startCampaign(pack, level, OpponentStrength.medium);
+                                final match = await app.startCampaign(
+                                  pack,
+                                  level,
+                                  OpponentStrength.values.firstWhere(
+                                    (s) => s.name == packSpec(pack).difficulty,
+                                    orElse: () => OpponentStrength.medium,
+                                  ),
+                                );
                                 if (!context.mounted) return;
                                 await Navigator.of(context).push(MaterialPageRoute(
                                   builder: (_) => GameScreen(app: app, match: match),
@@ -267,113 +384,6 @@ class CampaignScreen extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class DailyTab extends StatefulWidget {
-  const DailyTab({super.key, required this.app, required this.onPlay});
-  final AppState app;
-  final Future<void> Function(DateTime date) onPlay;
-
-  @override
-  State<DailyTab> createState() => _DailyTabState();
-}
-
-class _DailyTabState extends State<DailyTab> {
-  late DateTime month;
-
-  @override
-  void initState() {
-    super.initState();
-    final now = DateTime.now();
-    month = DateTime(now.year, now.month);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.app.s;
-    final c = colorsFor(widget.app.profile.theme);
-    final months = s('monthNames').split(',');
-    final stars = widget.app.profile.dailyStars.values.fold(0, (a, b) => a + b);
-    final first = DateTime(month.year, month.month, 1);
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    final lead = first.weekday % 7;
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [c.dailyHeaderTop, c.dailyHeaderBottom]),
-          ),
-          child: Column(
-            children: [
-              Text(s('dailyTitle'), style: TextStyle(color: c.onPrimary, fontSize: 22, fontWeight: FontWeight.w800)),
-              Text('${s('stars')}: $stars', style: TextStyle(color: c.onPrimary)),
-            ],
-          ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Text('${months[month.month - 1]} ${month.year}', style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
-            IconButton(
-              onPressed: () => setState(() => month = DateTime(month.year, month.month + 1)),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            for (final day in s('weekdays').split(','))
-              Expanded(child: Center(child: Text(day, style: TextStyle(color: c.muted, fontSize: 12)))),
-          ],
-        ),
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(8),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
-            itemCount: lead + days,
-            itemBuilder: (context, index) {
-              if (index < lead) return const SizedBox.shrink();
-              final day = index - lead + 1;
-              final date = DateTime(month.year, month.month, day);
-              final key = '${GameConfig.dailySeed(date)}';
-              final earned = widget.app.profile.dailyStars[key];
-              final future = date.isAfter(DateTime.now());
-              return InkWell(
-                onTap: future ? null : () => widget.onPlay(date),
-                child: Container(
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('$day', style: TextStyle(color: future ? c.muted : c.ink)),
-                      if (earned != null) Text('★' * earned, style: TextStyle(color: c.primary, fontSize: 10)),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: FilledButton(
-            onPressed: () => widget.onPlay(DateTime.now()),
-            child: Text(s('play')),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -400,10 +410,11 @@ class MeTab extends StatelessWidget {
         const SizedBox(height: 8),
         row(s('awards'), () => _page(context, s('awards'), _listOrEmpty(app.profile.awards, s('emptyAwards'), c))),
         row(s('achievements'), () => _page(context, s('achievements'), _listOrEmpty(app.profile.achievements, s('emptyAchievements'), c))),
-        row(s('settings'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(app: app)))),
+        row(s('settings'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(app: app, onVersionTap: onVersionTap)))),
         row(s('dictionaries'), () {}, value: s('dictValue')),
         row(s('backup'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupScreen(app: app)))),
-        row(s('guide'), () => _page(context, s('guide'), Padding(padding: const EdgeInsets.all(16), child: Text(s('guideBody'))))),
+        row(s('guide'), () => openGuide(context, app)),
+        row(s('credits'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreditsScreen(app: app)))),
         row(s('about'), () => _page(
               context,
               s('about'),
@@ -419,12 +430,13 @@ class MeTab extends StatelessWidget {
                       child: Text('${s('version')} ${GameConfig.appVersion} (${GameConfig.buildNumber})'),
                     ),
                     const SizedBox(height: 12),
-                    Text(s('credits')),
-                    const Text('Noto Sans, SIL Open Font License 1.1.'),
-                    const Text('Flutter, BSD-3-Clause.'),
-                    const Text('Icelandic word list: public domain, Orðabók Háskólans.'),
-                    const Text('English word list: ENABLE, public domain.'),
-                    const Text('Some clues shortened from Wiktionary, CC BY-SA.'),
+                    TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => CreditsScreen(app: app)),
+                      ),
+                      child: Text(s('credits')),
+                    ),
                   ],
                 ),
               ),
@@ -448,8 +460,9 @@ class MeTab extends StatelessWidget {
 }
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.app});
+  const SettingsScreen({super.key, required this.app, this.onVersionTap});
   final AppState app;
+  final VoidCallback? onVersionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -458,6 +471,18 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(s('settings'))),
       body: ListView(
         children: [
+          ListTile(
+            key: const ValueKey('settings-guide'),
+            title: Text(s('guide')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openGuide(context, app),
+          ),
+          ListTile(
+            key: const ValueKey('settings-tutorial'),
+            title: Text(s('tutorial')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openTutorial(context, app),
+          ),
           ListTile(
             title: Text(s('theme')),
             subtitle: Text(app.profile.theme == AppThemeId.warm ? s('themeB') : s('themeA')),
@@ -507,6 +532,14 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Text(s('soundNote')),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: GestureDetector(
+              key: const ValueKey('settings-version'),
+              onTap: onVersionTap,
+              child: Text('${s('version')} ${GameConfig.appVersion} (${GameConfig.buildNumber})'),
+            ),
+          ),
         ],
       ),
     );
@@ -553,10 +586,13 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Uint8List _zip() => BackupCodec().encode(widget.app.profile);
+  Future<Uint8List> _zip() async {
+    final extras = await DevExport().extras();
+    return BackupCodec().encode(widget.app.profile, extras: extras);
+  }
 
   Future<void> _exportSave() async {
-    final bytes = _zip();
+    final bytes = await _zip();
     await FilePicker.saveFile(
       fileName: 'orvakross-backup.zip',
       bytes: bytes,
@@ -567,7 +603,7 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _exportShare() async {
-    final bytes = _zip();
+    final bytes = await _zip();
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -616,20 +652,32 @@ class _BackupScreenState extends State<BackupScreen> {
     );
     if (ok == true) {
       await widget.app.replaceProfile(preview.profile);
+      await DevExport().importFromZip(bytes);
       setState(() => _message = s('saved'));
     }
   }
 
   Future<void> _openCode() async {
+    final shared = ShareCode.tryParse(_code.text);
+    if (shared != null) {
+      final match = await widget.app.startSharedQuick(shared);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(app: widget.app, match: match)));
+      return;
+    }
     final raw = _code.text.trim().toUpperCase();
     final parts = raw.split('-');
     try {
       if (parts.length == 3 && parts[0] == 'D') {
         final seed = int.parse(parts[2]);
         final date = DateTime(seed ~/ 10000, (seed ~/ 100) % 100, seed % 100);
-        final match = await widget.app.startDaily(date, OpponentStrength.medium);
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(app: widget.app, match: match)));
+        try {
+          final run = await widget.app.startDailyRun(date);
+          if (!mounted) return;
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => DailyPlayScreen(app: widget.app, run: run)));
+        } catch (_) {
+          setState(() => _message = widget.app.s('badCode'));
+        }
         return;
       }
       if (parts.length == 4 && parts[0] == 'C') {
@@ -668,62 +716,3 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 }
 
-class DevScreen extends StatelessWidget {
-  const DevScreen({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = app.s;
-    return Scaffold(
-      appBar: AppBar(title: Text(s('devTitle'))),
-      body: ListView(
-        children: [
-          SwitchListTile(
-            title: Text(s('devTitle')),
-            value: app.profile.devMode,
-            onChanged: kReleaseMode
-                ? null
-                : (v) {
-                    app.profile.devMode = v;
-                    app.persist();
-                  },
-          ),
-          ListTile(
-            title: const Text('Reveal solution in a fresh quick match'),
-            onTap: () async {
-              app.profile.devMode = true;
-              final match = await app.startQuick(OpponentStrength.easy);
-              if (!context.mounted) return;
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => GameScreen(app: app, match: match, revealSolution: true),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Error log'),
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Error log')),
-                  body: ListView(
-                    children: [
-                      for (final entry in appErrorLog.entries)
-                        ListTile(title: Text(entry.message), subtitle: Text(entry.time.toIso8601String())),
-                    ],
-                  ),
-                ),
-              ));
-            },
-          ),
-          ListTile(
-            title: const Text('Copy current save'),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: app.profile.encode()));
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
