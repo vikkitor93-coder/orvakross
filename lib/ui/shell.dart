@@ -13,6 +13,8 @@ import '../save/backup.dart';
 import '../save/profile.dart';
 import '../theme/app_theme.dart';
 import 'credits_screen.dart';
+import 'daily_play_screen.dart';
+import 'daily_screen.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
 
@@ -98,12 +100,10 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _playDaily(DateTime date) async {
-    final strength = await _pickStrength();
-    if (strength == null) return;
-    final match = await app.startDaily(date, strength);
+    final run = await app.startDailyRun(date);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => GameScreen(app: app, match: match),
+      builder: (_) => DailyPlayScreen(app: app, run: run),
     ));
     setState(() {});
   }
@@ -268,113 +268,6 @@ class CampaignScreen extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class DailyTab extends StatefulWidget {
-  const DailyTab({super.key, required this.app, required this.onPlay});
-  final AppState app;
-  final Future<void> Function(DateTime date) onPlay;
-
-  @override
-  State<DailyTab> createState() => _DailyTabState();
-}
-
-class _DailyTabState extends State<DailyTab> {
-  late DateTime month;
-
-  @override
-  void initState() {
-    super.initState();
-    final now = DateTime.now();
-    month = DateTime(now.year, now.month);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.app.s;
-    final c = colorsFor(widget.app.profile.theme);
-    final months = s('monthNames').split(',');
-    final stars = widget.app.profile.dailyStars.values.fold(0, (a, b) => a + b);
-    final first = DateTime(month.year, month.month, 1);
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    final lead = first.weekday % 7;
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [c.dailyHeaderTop, c.dailyHeaderBottom]),
-          ),
-          child: Column(
-            children: [
-              Text(s('dailyTitle'), style: TextStyle(color: c.onPrimary, fontSize: 22, fontWeight: FontWeight.w800)),
-              Text('${s('stars')}: $stars', style: TextStyle(color: c.onPrimary)),
-            ],
-          ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Text('${months[month.month - 1]} ${month.year}', style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
-            IconButton(
-              onPressed: () => setState(() => month = DateTime(month.year, month.month + 1)),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            for (final day in s('weekdays').split(','))
-              Expanded(child: Center(child: Text(day, style: TextStyle(color: c.muted, fontSize: 12)))),
-          ],
-        ),
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(8),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
-            itemCount: lead + days,
-            itemBuilder: (context, index) {
-              if (index < lead) return const SizedBox.shrink();
-              final day = index - lead + 1;
-              final date = DateTime(month.year, month.month, day);
-              final key = '${GameConfig.dailySeed(date)}';
-              final earned = widget.app.profile.dailyStars[key];
-              final future = date.isAfter(DateTime.now());
-              return InkWell(
-                onTap: future ? null : () => widget.onPlay(date),
-                child: Container(
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('$day', style: TextStyle(color: future ? c.muted : c.ink)),
-                      if (earned != null) Text('★' * earned, style: TextStyle(color: c.primary, fontSize: 10)),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: FilledButton(
-            onPressed: () => widget.onPlay(DateTime.now()),
-            child: Text(s('play')),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -630,9 +523,13 @@ class _BackupScreenState extends State<BackupScreen> {
       if (parts.length == 3 && parts[0] == 'D') {
         final seed = int.parse(parts[2]);
         final date = DateTime(seed ~/ 10000, (seed ~/ 100) % 100, seed % 100);
-        final match = await widget.app.startDaily(date, OpponentStrength.medium);
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(app: widget.app, match: match)));
+        try {
+          final run = await widget.app.startDailyRun(date);
+          if (!mounted) return;
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => DailyPlayScreen(app: widget.app, run: run)));
+        } catch (_) {
+          setState(() => _message = widget.app.s('badCode'));
+        }
         return;
       }
       if (parts.length == 4 && parts[0] == 'C') {
@@ -691,6 +588,17 @@ class DevScreen extends StatelessWidget {
                     app.profile.devMode = v;
                     app.persist();
                   },
+          ),
+          ListTile(
+            title: const Text('Open today\'s daily puzzle'),
+            onTap: () async {
+              app.profile.devMode = true;
+              final run = await app.startDailyRun(DateTime.now());
+              if (!context.mounted) return;
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => DailyPlayScreen(app: app, run: run),
+              ));
+            },
           ),
           ListTile(
             title: const Text('Reveal solution in a fresh quick match'),

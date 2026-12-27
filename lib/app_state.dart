@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'core/error_log.dart';
 import 'core/game_config.dart';
 import 'core/strings.dart';
+import 'daily/daily_run.dart';
+import 'daily/daily_seed.dart';
+import 'daily/puzzle_source.dart';
+import 'daily/test_puzzle_source.dart';
 import 'game/match.dart';
 import 'game/opponent.dart';
 import 'puzzle/campaign.dart';
@@ -14,9 +18,11 @@ import 'save/profile.dart';
 import 'theme/app_theme.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.store);
+  AppState(this.store, {PuzzleSource? puzzleSource})
+      : puzzleSource = puzzleSource ?? const TestPuzzleSource();
 
   final ProfileStore store;
+  final PuzzleSource puzzleSource;
   Profile profile = Profile.fresh();
   WordBank? icelandic;
   WordBank? english;
@@ -116,6 +122,7 @@ class AppState extends ChangeNotifier {
     return match;
   }
 
+  /// Kept so older daily duels can still resume. New daily play uses [startDailyRun].
   Future<MatchState> startDaily(DateTime date, OpponentStrength strength) async {
     final key = '${GameConfig.dailySeed(date)}';
     final existing = profile.games.where(
@@ -136,6 +143,49 @@ class AppState extends ChangeNotifier {
     profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
     await persist();
     return match;
+  }
+
+  Future<DailyRun> startDailyRun(DateTime date, {int difficulty = 2}) async {
+    final day = dailyCalendarDay(date);
+    if (isFutureDaily(day, DateTime.now())) {
+      throw StateError('Future daily puzzles stay closed');
+    }
+    final key = dailyDateKey(day);
+    final open = profile.dailyProgress.openRun(key);
+    if (open != null) {
+      open.resumeClock(DateTime.now().millisecondsSinceEpoch);
+      await persist();
+      return open;
+    }
+    final seed = dailySeedFromDate(day);
+    final puzzle = puzzleSource.generate(
+      seed: seed,
+      language: profile.puzzleLanguage,
+      difficulty: difficulty,
+    );
+    final run = DailyRun.start(
+      dateKey: key,
+      puzzle: puzzle,
+      difficulty: difficulty,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    profile.dailyProgress.runs[key] = run;
+    profile.stats['gamesPlayed'] = (profile.stats['gamesPlayed'] ?? 0) + 1;
+    await persist();
+    return run;
+  }
+
+  Future<void> saveDailyRun(DailyRun run) async {
+    profile.dailyProgress.runs[run.dateKey] = run;
+    await persist();
+  }
+
+  Future<void> completeDailyRun(DailyRun run) async {
+    run.markFinished(DateTime.now().millisecondsSinceEpoch);
+    profile.dailyProgress.runs[run.dateKey] = run;
+    profile.dailyProgress.recordFinish(run.dateKey, run.elapsedMs);
+    profile.markDaily(run.dateKey, 3);
+    await persist();
   }
 
   Future<void> saveMatch(MatchState match) async {
