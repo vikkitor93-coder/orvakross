@@ -1,0 +1,73 @@
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter stable
+        run: |
+          git clone https://github.com/flutter/flutter.git --depth 1 --branch stable "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          echo "$HOME/flutter/bin/cache/dart-sdk/bin" >> "$GITHUB_PATH"
+
+      - name: Check Flutter matches the project SDK
+        run: |
+          flutter --version
+          python3 - <<'PY'
+          import re, subprocess, sys
+          out = subprocess.check_output(["flutter", "--version"], text=True)
+          match = re.search(r"Dart (\d+)\.(\d+)\.(\d+)", out)
+          if not match:
+              sys.exit("Could not read the Dart version from flutter --version")
+          major, minor, patch = (int(part) for part in match.groups())
+          # pubspec.yaml requires sdk: ^3.14.4
+          if major != 3 or (minor, patch) < (14, 4):
+              sys.exit(f"Dart {major}.{minor}.{patch} does not satisfy ^3.14.4")
+          PY
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Test
+        run: flutter test
+
+      - name: Build web
+        run: flutter build web --release --base-href /orvakross/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
