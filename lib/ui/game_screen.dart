@@ -47,6 +47,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   List<List<int>> _hintCells = const [];
   String? _toast;
   String? _selectedClue;
+  int? _selectedClueCol;
+  int? _selectedClueRow;
   bool _busy = false;
   final Set<int> _swapPick = {};
 
@@ -347,9 +349,18 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
         child: GestureDetector(
           onTap: () {
             final text = cell.clues.map((clue) => clue.text).join(' · ');
-            setState(() => _selectedClue = text.isEmpty ? null : text);
+            setState(() {
+              _selectedClue = text.isEmpty ? null : text;
+              _selectedClueCol = text.isEmpty ? null : col;
+              _selectedClueRow = text.isEmpty ? null : row;
+            });
           },
-          child: _clue(cell, size, c),
+          child: _clue(
+            cell,
+            size,
+            c,
+            selected: _selectedClueCol == col && _selectedClueRow == row,
+          ),
         ),
       );
     } else {
@@ -402,12 +413,15 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _clue(PuzzleCell cell, double size, GameColors c) {
+  Widget _clue(PuzzleCell cell, double size, GameColors c, {bool selected = false}) {
     final clues = cell.clues;
     return Container(
       decoration: BoxDecoration(
         color: c.clueFill,
-        border: Border.all(color: c.gridLine, width: 0.6),
+        border: Border.all(
+          color: selected ? c.primary : c.gridLine,
+          width: selected ? 2.2 : 0.6,
+        ),
       ),
       padding: const EdgeInsets.all(1),
       child: Column(
@@ -423,10 +437,10 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                       ArrowDir.rightDown => Icons.subdirectory_arrow_left,
                       ArrowDir.right => Icons.arrow_right,
                     },
-                    size: size < 40 ? size * 0.62 : size * 0.28,
+                    size: size < 52 ? size * 0.62 : size * 0.28,
                     color: c.clueInk,
                   ),
-                  if (size >= 40)
+                  if (size >= 52)
                     Expanded(
                       child: clue.pictureId != null
                           ? PictureClue(id: clue.pictureId!, color: c.clueInk)

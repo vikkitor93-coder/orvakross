@@ -1,6 +1,7 @@
 import '../core/game_config.dart';
 import '../core/seeded_random.dart';
 import 'arrow_generator.dart';
+import 'classic_generator.dart';
 import 'difficulty.dart';
 import 'generator.dart';
 import 'layout.dart';
@@ -39,19 +40,52 @@ class BankPuzzleSource implements PuzzleSource {
         'must be easy, medium, hard or expert',
       );
     }
-    final resolved = layout == 'random' || layout.isEmpty
-        ? playLayouts[seed.abs() % playLayouts.length]
-        : parseLayout(layout);
-    return generateLaidOut(
-      bank: bankFor(language),
+    final size = boardSizeFor(layout, seed, parseDifficulty(difficulty));
+    return ClassicCrosswordGenerator(bankFor(language)).generate(
       seed: seed,
-      layout: resolved,
+      cols: size.$1,
+      rows: size.$2,
       difficulty: parseDifficulty(difficulty),
     );
   }
 }
 
+/// Board size for a layout id, a `WxH` size, or a random pick.
+(int, int) boardSizeFor(String layout, int seed, PlayDifficulty difficulty) {
+  final parsed = parseBoardSize(layout);
+  if (parsed != null) return parsed;
+  if (layout == 'random' || layout.isEmpty) {
+    return defaultBoardSize(difficulty);
+  }
+  final old = parseLayout(layout);
+  return switch (old) {
+    PuzzleLayout.wordSquare => (8, 8),
+    PuzzleLayout.small7 => (8, 8),
+    PuzzleLayout.medium9 => (9, 9),
+    PuzzleLayout.tall => (10, 12),
+    PuzzleLayout.large12 => (12, 12),
+    PuzzleLayout.silhouette => (9, 11),
+  };
+}
+
 Puzzle generateLaidOut({
+  required WordBank bank,
+  required int seed,
+  required PuzzleLayout layout,
+  required PlayDifficulty difficulty,
+  String? id,
+}) {
+  final size = boardSizeFor(layout.id, seed, difficulty);
+  return ClassicCrosswordGenerator(bank).generate(
+    seed: seed,
+    cols: size.$1,
+    rows: size.$2,
+    difficulty: difficulty,
+    id: id,
+  );
+}
+
+Puzzle generateLaidOutLegacy({
   required WordBank bank,
   required int seed,
   required PuzzleLayout layout,

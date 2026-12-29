@@ -5,8 +5,8 @@ class GameConfig {
   GameConfig._();
 
   static const String appName = 'Örvakross';
-  static const String appVersion = '0.2.0';
-  static const int buildNumber = 4;
+  static const String appVersion = '0.3.0';
+  static const int buildNumber = 5;
 
   /// Save format written by this build. Older versions are migrated on import.
   static const int saveFormatVersion = 1;
@@ -79,16 +79,16 @@ class PackSpec {
 /// Campaign grows harder: mixed layouts, higher word tiers, fewer starters.
 /// Packs 1-2 are easy, 3-4 medium, 5-7 hard, 8-10 expert.
 const List<PackSpec> campaignPacks = [
-  PackSpec(pack: 1, cols: 8, rows: 8, block: 3, maxDifficulty: 4, starterFraction: 0.28, layout: 'small7', difficulty: 'easy'),
-  PackSpec(pack: 2, cols: 8, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.24, layout: 'wordSquare', difficulty: 'easy'),
-  PackSpec(pack: 3, cols: 9, rows: 9, block: 3, maxDifficulty: 4, starterFraction: 0.22, layout: 'medium9', difficulty: 'medium'),
-  PackSpec(pack: 4, cols: 9, rows: 9, block: 3, maxDifficulty: 4, starterFraction: 0.20, layout: 'silhouette', difficulty: 'medium'),
-  PackSpec(pack: 5, cols: 10, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.18, layout: 'tall', difficulty: 'hard'),
-  PackSpec(pack: 6, cols: 8, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.16, layout: 'wordSquare', difficulty: 'hard'),
-  PackSpec(pack: 7, cols: 12, rows: 12, block: 3, maxDifficulty: 4, starterFraction: 0.14, layout: 'large12', difficulty: 'hard'),
-  PackSpec(pack: 8, cols: 10, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.13, layout: 'tall', difficulty: 'expert'),
-  PackSpec(pack: 9, cols: 11, rows: 11, block: 4, maxDifficulty: 5, starterFraction: 0.12, layout: 'wordSquare', difficulty: 'expert'),
-  PackSpec(pack: 10, cols: 12, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.10, layout: 'large12', difficulty: 'expert'),
+  PackSpec(pack: 1, cols: 8, rows: 8, block: 3, maxDifficulty: 5, starterFraction: 0.28, layout: '8x8', difficulty: 'easy'),
+  PackSpec(pack: 2, cols: 9, rows: 9, block: 3, maxDifficulty: 5, starterFraction: 0.24, layout: '9x9', difficulty: 'easy'),
+  PackSpec(pack: 3, cols: 9, rows: 11, block: 3, maxDifficulty: 5, starterFraction: 0.22, layout: '9x11', difficulty: 'medium'),
+  PackSpec(pack: 4, cols: 10, rows: 10, block: 3, maxDifficulty: 5, starterFraction: 0.20, layout: '10x10', difficulty: 'medium'),
+  PackSpec(pack: 5, cols: 10, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.18, layout: '10x12', difficulty: 'hard'),
+  PackSpec(pack: 6, cols: 11, rows: 11, block: 3, maxDifficulty: 5, starterFraction: 0.16, layout: '11x11', difficulty: 'hard'),
+  PackSpec(pack: 7, cols: 12, rows: 12, block: 3, maxDifficulty: 5, starterFraction: 0.14, layout: '12x12', difficulty: 'hard'),
+  PackSpec(pack: 8, cols: 12, rows: 13, block: 3, maxDifficulty: 5, starterFraction: 0.13, layout: '12x13', difficulty: 'expert'),
+  PackSpec(pack: 9, cols: 12, rows: 14, block: 4, maxDifficulty: 5, starterFraction: 0.12, layout: '12x14', difficulty: 'expert'),
+  PackSpec(pack: 10, cols: 13, rows: 15, block: 3, maxDifficulty: 5, starterFraction: 0.10, layout: '13x15', difficulty: 'expert'),
 ];
 
 PackSpec packSpec(int pack) => campaignPacks[pack - 1];
