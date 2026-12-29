@@ -25,7 +25,7 @@ void main() {
       expect(parsed!.seed, sample.seed);
       expect(parsed.language, sample.language);
       expect(parsed.difficulty, sample.difficulty);
-      expect(parsed.layout, sample.layout);
+      expect(parsed.layout, '9x9');
       expect(ShareCode.tryParse(encoded.toLowerCase())!.seed, sample.seed);
       expect(ShareCode.tryParse('  ${encoded.replaceAll('-', ' - ')}  ')!.difficulty,
           sample.difficulty);
@@ -38,9 +38,9 @@ void main() {
     final parts = encoded.split('-');
     expect(ShareCode.tryParse(encoded), isNotNull);
 
-    expect(ShareCode.tryParse('2-EN-${parts[2]}-${parts[3]}-${parts[4]}-${parts[5]}'), isNull);
+    expect(ShareCode.tryParse('3-EN-${parts[2]}-${parts[3]}-${parts[4]}-${parts[5]}'), isNull);
     expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-H-${parts[3]}-${parts[4]}-${parts[5]}'), isNull);
-    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-S7-${parts[4]}-${parts[5]}'), isNull);
+    expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-8X8-${parts[4]}-${parts[5]}'), isNull);
     expect(ShareCode.tryParse('${parts[0]}-${parts[1]}-${parts[2]}-${parts[3]}-500011-${parts[5]}'), isNull);
 
     final badCheck = parts[5] == '00' ? '11' : '00';

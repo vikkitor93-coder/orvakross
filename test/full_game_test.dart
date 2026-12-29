@@ -69,13 +69,13 @@ void main() {
       seed: 500010,
       language: 'is',
       difficulty: 'expert',
-      layout: 'tall',
+      layout: '10x12',
     );
     final parsed = ShareCode.tryParse(code.encode());
     expect(parsed, isNotNull);
     expect(parsed!.seed, 500010);
     expect(parsed.difficulty, 'expert');
-    expect(parsed.layout, 'tall');
+    expect(parsed.layout, '10x12');
     expect(parsed.strength, OpponentStrength.expert);
   });
 

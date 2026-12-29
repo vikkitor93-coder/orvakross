@@ -4,10 +4,9 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import '../core/game_config.dart';
-import 'bank_puzzle_source.dart';
+import 'classic_generator.dart';
 import 'clue_filter.dart';
 import 'difficulty.dart';
-import 'layout.dart';
 import 'puzzle.dart';
 import 'word_bank.dart';
 
@@ -50,10 +49,10 @@ Puzzle generateCampaign(WordBank bank, int pack, int level) =>
 
 Puzzle generateCampaignLevel(WordBank bank, int pack, int level) {
   final spec = packSpec(pack);
-  return generateLaidOut(
-    bank: bank,
+  return ClassicCrosswordGenerator(bank).generate(
     seed: GameConfig.campaignSeed(pack, level),
-    layout: parseLayout(spec.layout),
+    cols: spec.cols,
+    rows: spec.rows,
     difficulty: parseDifficulty(spec.difficulty),
     id: 'campaign-$pack-$level',
   );

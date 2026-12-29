@@ -1,20 +1,23 @@
 import '../core/game_config.dart';
 import '../core/seeded_random.dart';
+import '../puzzle/bank_puzzle_source.dart';
+import '../puzzle/classic_generator.dart';
+import '../puzzle/difficulty.dart';
 import '../puzzle/layout.dart';
 import 'puzzle_source.dart';
 
 /// Crockford Base32 without I, L, O, U so a code is easy to read aloud.
 const String _alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/// Share-code format version. Version 2 adds the layout.
-const int shareCodeVersion = 2;
+/// Share-code format version. Version 3 stores width and height.
+const int shareCodeVersion = 3;
 
 class ShareCode {
   const ShareCode({
     required this.seed,
     required this.language,
     required this.difficulty,
-    this.layout = 'medium9',
+    this.layout = '9x9',
   });
 
   final int seed;
@@ -29,8 +32,8 @@ class ShareCode {
         _ => OpponentStrength.medium,
       };
 
-  /// Version 2 codes look like `2-IS-M-M9-500010-K3`.
-  /// Version 1 codes `IS-M-500010-K3` still parse, with layout medium9.
+  /// Version 3 codes look like `3-IS-M-9X11-500010-K3`.
+  /// Version 1 and 2 codes still parse.
   String encode() {
     final lang = language == 'en' ? 'EN' : 'IS';
     final diff = switch (difficulty) {
@@ -39,8 +42,9 @@ class ShareCode {
       'expert' => 'X',
       _ => 'M',
     };
-    final layoutCode = parseLayout(layout).code;
-    return '$shareCodeVersion-$lang-$diff-$layoutCode-$seed-${checksumToken(language, difficulty, seed, layout: layoutCode)}';
+    final size = boardSizeFor(layout, seed, parseDifficulty(difficulty));
+    final sizeCode = '${size.$1}X${size.$2}';
+    return '$shareCodeVersion-$lang-$diff-$sizeCode-$seed-${checksumV3(language, difficulty, seed, size.$1, size.$2)}';
   }
 
   static ShareCode? tryParse(String raw) {
@@ -48,9 +52,8 @@ class ShareCode {
     if (normalized.isEmpty) return null;
     final parts = normalized.split('-');
     if (parts.length == 4) return _parseV1(parts);
-    if (parts.length == 6 && parts[0] == '$shareCodeVersion') {
-      return _parseV2(parts);
-    }
+    if (parts.length == 6 && parts[0] == '2') return _parseV2(parts);
+    if (parts.length == 6 && parts[0] == '3') return _parseV3(parts);
     return null;
   }
 
@@ -75,7 +78,7 @@ class ShareCode {
       seed: seed,
       language: language,
       difficulty: difficulty,
-      layout: 'medium9',
+      layout: '9x9',
     );
   }
 
@@ -110,6 +113,48 @@ class ShareCode {
       layout: layout.id,
     );
   }
+
+  static ShareCode? _parseV3(List<String> parts) {
+    final language = switch (parts[1]) {
+      'IS' => 'is',
+      'EN' => 'en',
+      _ => null,
+    };
+    final difficulty = switch (parts[2]) {
+      'E' => 'easy',
+      'M' => 'medium',
+      'H' => 'hard',
+      'X' => 'expert',
+      _ => null,
+    };
+    final size = parseBoardSize(parts[3].toLowerCase());
+    if (language == null || difficulty == null || size == null) return null;
+    final seed = int.tryParse(parts[4]);
+    if (seed == null || seed < 0) return null;
+    final expected = checksumV3(language, difficulty, seed, size.$1, size.$2);
+    if (parts[5] != expected) return null;
+    return ShareCode(
+      seed: seed,
+      language: language,
+      difficulty: difficulty,
+      layout: '${size.$1}x${size.$2}',
+    );
+  }
+}
+
+String checksumV3(String language, String difficulty, int seed, int cols, int rows) {
+  final mixed = mixSeed([
+    language == 'en' ? 2 : 1,
+    puzzleDifficulties.indexOf(difficulty) + 1,
+    seed,
+    cols,
+    rows,
+    3,
+    0x51A7E,
+  ]);
+  final hi = (mixed >> 5) & 31;
+  final lo = mixed & 31;
+  return '${_alphabet[hi]}${_alphabet[lo]}';
 }
 
 String normalizeShareCode(String raw) {
@@ -146,7 +191,7 @@ ShareCode shareCodeFor({
   required int seed,
   required String language,
   required OpponentStrength strength,
-  String layout = 'medium9',
+  String layout = '9x9',
 }) {
   return ShareCode(
     seed: seed,

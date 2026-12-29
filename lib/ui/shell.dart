@@ -22,6 +22,7 @@ import 'daily_screen.dart';
 import 'fullscreen.dart';
 import 'game_screen.dart';
 import 'guide_screen.dart';
+import 'new_game_screen.dart';
 import 'share_code_panel.dart';
 import 'tutorial_screen.dart';
 
@@ -128,6 +129,7 @@ class _ShellScreenState extends State<ShellScreen> {
       _ => HomeTab(
             app: app,
             onQuick: _playQuick,
+            onNewGame: _openNewGame,
             onCampaign: _openCampaign,
             onDaily: () => setState(() => tab = 'daily'),
             onGuide: () => openGuide(context, app),
@@ -215,6 +217,13 @@ class _ShellScreenState extends State<ShellScreen> {
     );
   }
 
+  Future<void> _openNewGame() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NewGameScreen(app: app),
+    ));
+    setState(() {});
+  }
+
   Future<void> _playQuick() async {
     final choice = await _pickQuickOptions();
     if (choice == null) return;
@@ -267,6 +276,7 @@ class HomeTab extends StatelessWidget {
     super.key,
     required this.app,
     required this.onQuick,
+    required this.onNewGame,
     required this.onCampaign,
     required this.onDaily,
     required this.onGuide,
@@ -275,6 +285,7 @@ class HomeTab extends StatelessWidget {
 
   final AppState app;
   final VoidCallback onQuick;
+  final VoidCallback onNewGame;
   final VoidCallback onCampaign;
   final VoidCallback onDaily;
   final VoidCallback onGuide;
@@ -307,21 +318,23 @@ class HomeTab extends StatelessWidget {
               },
               child: Text(s('resume')),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          FilledButton(onPressed: onNewGame, child: Text(s('newGame'))),
+          const SizedBox(height: 4),
           FilledButton(onPressed: onQuick, child: Text(s('playVsComputer'))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           FilledButton(onPressed: onCampaign, child: Text(s('campaign'))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           FilledButton(onPressed: onDaily, child: Text(s('dailyPuzzle'))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           OutlinedButton(
             key: const ValueKey('home-guide'),
             onPressed: onGuide,
             child: Text(s('guide')),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           OutlinedButton(onPressed: onEnterCode, child: Text(s('enterCode'))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           FilledButton(onPressed: null, child: Text(s('onlineSoon'))),
           const Spacer(),
           Text(

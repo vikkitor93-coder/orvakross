@@ -10,9 +10,9 @@ import 'game/match.dart';
 import 'game/opponent.dart';
 import 'puzzle/bank_puzzle_source.dart';
 import 'puzzle/campaign.dart';
+import 'puzzle/classic_generator.dart';
 import 'puzzle/difficulty.dart';
 import 'puzzle/generator.dart';
-import 'puzzle/layout.dart';
 import 'puzzle/puzzle.dart';
 import 'puzzle/puzzle_source.dart';
 import 'puzzle/word_bank.dart';
@@ -85,9 +85,10 @@ class AppState extends ChangeNotifier {
   Future<MatchState> startQuick(
     OpponentStrength strength, {
     String layout = 'random',
+    int? seed,
   }) async {
     profile.matchCounter++;
-    final seed = GameConfig.quickMatchSeed(
+    seed ??= GameConfig.quickMatchSeed(
       profile.matchCounter,
       strength.indexValue,
     );
@@ -183,7 +184,7 @@ class AppState extends ChangeNotifier {
       seed: seed,
       language: profile.puzzleLanguage,
       difficulty: level,
-      layout: dailyLayoutFor(seed).id,
+      layout: dailyBoardLayout(seed),
     );
     final run = DailyRun.start(
       dateKey: key,
